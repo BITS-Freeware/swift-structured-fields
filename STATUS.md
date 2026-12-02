@@ -1,16 +1,25 @@
 # Status
 
-- **Current milestone:** M1 (data model)
-- **Last done:** M0 — package skeleton, CI, vendored suite, conformance harness.
-- **Next step:** M1, as `ROADMAP.md` describes it.
+- **Current milestone:** M2 (parsing bare items and parameters)
+- **Last done:** M1 — data model.
+- **Next step:** M2, as `ROADMAP.md` describes it.
 - **Blocked on:** nothing.
 
-## M0 evidence
+## M1 evidence
 
 - `scripts/check.sh` passes locally (exit 0).
-- Conformance harness: `conformance: 2162 cases, 1416 mustFail ok, 8 canFail, 738 tolerated failures, 0 in-list passing, 0 unexpected failures`.
-- The 738 tolerated failures are the non-mustFail, non-canFail cases, listed in `Tests/Conformance/expected-to-fail.json`; the `StubDriver` rejects everything, so they fail until the parser (M2–M3) and serializer (M4) land.
-- Vendored suite: 20 top-level `*.json` (1607 parse cases) + `serialisation-tests/` (555 cases), commit `d2631437ac370a3a231be9f1d71aa8bfbf91a007`, see `Tests/Conformance/structured-field-tests/SOURCE.md`.
+- 35 unit tests pass, covering each type and each range limit on both sides:
+  - `DecimalValue`: exact milli-unit storage, 12-integer-digit / 3-fractional-digit
+    boundary (valid at 999,999,999,999.999, invalid at 1,000,000,000,000.000),
+    canonical description.
+  - `BareItem`: integer boundary (±999,999,999,999,999 valid, ±1,000,000,000,000,000
+    invalid), string printable-ASCII, token and key character sets per RFC 9651
+    (token: first ALPHA/`*`, rest tchar/`:`/`/`; key: first lcalpha/`*`, rest
+    lcalpha/DIGIT/`_`/`-`/`.`/`*`), byte sequence, boolean, date, display string.
+  - `Parameters`, `Item`, `InnerList`, `List`, `Dictionary`: ordered, unique keys,
+    last-value-wins on replace.
+- Conformance harness unchanged: 2162 cases, 738 tolerated (parser not yet built).
+- Decisions: `docs/decisions/0001-token-key-charsets.md`, `0002-exact-decimal.md`.
 
 ## Needs the Maintainer
 
@@ -19,4 +28,5 @@
 ## Log
 
 - 2026-12-02: repository set up with README, AGENTS, ROADMAP and STATUS.
-- 2026-12-02: M0 — package `StructuredFields`, `scripts/check.sh`, CI on ubuntu/macos, vendored structured-field-tests (commit d263143) with SOURCE.md, conformance harness + StubDriver, expected-to-fail.json (738 cases). check.sh green locally.
+- 2026-12-02: M0 — package `StructuredFields`, `scripts/check.sh`, CI on ubuntu/macos, vendored structured-field-tests (commit d263143) with SOURCE.md, conformance harness + StubDriver, expected-to-fail.json (738 cases). check.sh green locally; CI green (run 46940826297).
+- 2026-12-02: M1 — data model (BareItem, DecimalValue, Parameters, Item, InnerList, List, Dictionary) with validating initializers; 35 unit tests; token/key charsets and exact decimal recorded in docs/decisions. check.sh green locally.
