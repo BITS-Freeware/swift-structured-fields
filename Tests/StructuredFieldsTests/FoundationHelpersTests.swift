@@ -1,0 +1,169 @@
+import XCTest
+import Foundation
+@testable import StructuredFields
+
+final class FoundationHelpersTests: XCTestCase {
+
+    // MARK: - StructuredFieldHeader: shape auto-detection
+
+    func testParseItem() throws {
+        let h = try StructuredFieldHeader("42; x=1")
+        XCTAssertEqual(h, .item(Item(value: .integer(42),
+                                     parameters: Parameters(entries: [("x", .integer(1))])!)))
+    }
+
+    func testParseBareItem() throws {
+        let h = try StructuredFieldHeader("on")
+        XCTAssertEqual(h, .item(Item(value: .token("on"))))
+    }
+
+    func testParseList() throws {
+        let h = try StructuredFieldHeader("a, b, c")
+        XCTAssertEqual(h, .list(List(members: [
+            .item(Item(value: .token("a"))),
+            .item(Item(value: .token("b"))),
+            .item(Item(value: .token("c"))),
+        ])))
+    }
+
+    func testParseDictionary() throws {
+        let h = try StructuredFieldHeader("a=1, b=2")
+        XCTAssertEqual(h, .dictionary(Dictionary(entries: [
+            ("a", .item(Item(value: .integer(1)))),
+            ("b", .item(Item(value: .integer(2)))),
+        ])!))
+    }
+
+    func testParseSingleEntryDictionary() throws {
+        // A single key=value is a Dictionary, not an Item or a List.
+        let h = try StructuredFieldHeader("a=1")
+        XCTAssertEqual(h, .dictionary(Dictionary(entries: [
+            ("a", .item(Item(value: .integer(1)))),
+        ])!))
+    }
+
+    func testSerializeRoundTrip() throws {
+        for raw in ["42;x=1", "on", "a, b, c", "a=1, b=2", "\"s\";d=@1735689600"] {
+            let h = try StructuredFieldHeader(raw)
+            XCTAssertEqual(h.serialize(), raw, "round-trip failed for \(raw)")
+        }
+    }
+
+    func testEmptyValueThrows() {
+        XCTAssertThrowsError(try StructuredFieldHeader(""))
+        XCTAssertThrowsError(try StructuredFieldHeader("   "))
+    }
+
+    func testInvalidValueThrows() {
+        // A control character is not valid in any structured field value.
+        XCTAssertThrowsError(try StructuredFieldHeader("\u{01}"))
+    }
+
+    // MARK: - StructuredFieldHeader: combining repeated lines
+
+    func testCombineSingleLine() throws {
+        let h = try StructuredFieldHeader(combining: ["a, b"])
+        XCTAssertEqual(h, .list(List(members: [
+            .item(Item(value: .token("a"))),
+            .item(Item(value: .token("b"))),
+        ])))
+    }
+
+    func testCombineMultipleLines() throws {
+        // RFC 9651 §4.2: several field lines are combined with ", ".
+        let h = try StructuredFieldHeader(combining: ["a, b", "c, d"])
+        XCTAssertEqual(h, .list(List(members: [
+            .item(Item(value: .token("a"))),
+            .item(Item(value: .token("b"))),
+            .item(Item(value: .token("c"))),
+            .item(Item(value: .token("d"))),
+        ])))
+    }
+
+    func testCombineIgnoresBlankLines() throws {
+        let h = try StructuredFieldHeader(combining: ["a", "", "  ", "b"])
+        XCTAssertEqual(h, .list(List(members: [
+            .item(Item(value: .token("a"))),
+            .item(Item(value: .token("b"))),
+        ])))
+    }
+
+    func testCombineNoLinesThrows() {
+        XCTAssertThrowsError(try StructuredFieldHeader(combining: []))
+        XCTAssertThrowsError(try StructuredFieldHeader(combining: ["", "  "]))
+    }
+
+    func testCombineRepeatedNonListThrows() {
+        // A Dictionary cannot be split across multiple lines.
+        XCTAssertThrowsError(try StructuredFieldHeader(combining: ["a=1", "b=2"]))
+    }
+
+    // MARK: - URLRequest
+
+    func testURLRequestWriteRead() throws {
+        var req = URLRequest(url: URL(string: "https://example.com")!)
+        req.setStructuredField("Cache-Status",
+                               .list(List(members: [
+                                   .item(Item(value: .string("a"),
+                                              parameters: Parameters(entries: [("x", .integer(1))])!)),
+                               ])))
+        let h = try req.structuredField("Cache-Status")
+        XCTAssertEqual(h?.serialize(), "\"a\";x=1")
+    }
+
+    func testURLRequestWriteReadDictionary() throws {
+        var req = URLRequest(url: URL(string: "https://example.com")!)
+        req.setStructuredField("Priority",
+                               .dictionary(Dictionary(entries: [
+                                   ("u", .item(Item(value: .integer(3)))),
+                               ])!))
+        let h = try req.structuredField("Priority")
+        XCTAssertEqual(h?.serialize(), "u=3")
+    }
+
+    func testURLRequestMissingField() throws {
+        let req = URLRequest(url: URL(string: "https://example.com")!)
+        XCTAssertNil(try req.structuredField("Nope"))
+    }
+
+    func testURLRequestOverwrite() throws {
+        var req = URLRequest(url: URL(string: "https://example.com")!)
+        req.setStructuredField("X", .item(Item(value: .integer(1))))
+        req.setStructuredField("X", .item(Item(value: .integer(2))))
+        let h = try req.structuredField("X")
+        XCTAssertEqual(h?.serialize(), "2")
+    }
+
+    // MARK: - HTTPURLResponse
+
+    func testHTTPURLResponseRead() throws {
+        let resp = HTTPURLResponse(
+            url: URL(string: "https://example.com")!,
+            statusCode: 200,
+            httpVersion: "1.1",
+            headerFields: ["Cache-Status": "\"a\";x=1, \"b\";y=2"]
+        )!
+        let h = try resp.structuredField("Cache-Status")
+        XCTAssertEqual(h?.serialize(), "\"a\";x=1, \"b\";y=2")
+    }
+
+    func testHTTPURLResponseMissingField() throws {
+        let resp = HTTPURLResponse(
+            url: URL(string: "https://example.com")!,
+            statusCode: 200,
+            httpVersion: "1.1",
+            headerFields: ["Content-Type": "text/plain"]
+        )!
+        XCTAssertNil(try resp.structuredField("Cache-Status"))
+    }
+
+    func testHTTPURLResponseInvalidValueThrows() {
+        let resp = HTTPURLResponse(
+            url: URL(string: "https://example.com")!,
+            statusCode: 200,
+            httpVersion: "1.1",
+            headerFields: ["Cache-Status": "\u{01}"]
+        )!
+        XCTAssertThrowsError(try resp.structuredField("Cache-Status"))
+    }
+}

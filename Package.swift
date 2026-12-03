@@ -15,6 +15,11 @@ let package = Package(
             name: "StructuredFields",
             path: "Sources/StructuredFields"
         ),
+        .executableTarget(
+            name: "Benchmark",
+            dependencies: ["StructuredFields"],
+            path: "Benchmarks/Benchmark"
+        ),
         .testTarget(
             name: "StructuredFieldsTests",
             dependencies: ["StructuredFields"],
