@@ -2,4 +2,157 @@
 
 Structured Field Values for HTTP (RFC 9651, which replaces RFC 8941) for Swift: parse and serialize Items, Lists and Dictionaries, with every bare item type, including Dates and Display Strings, and `Codable` mapping for typed headers. No dependencies. Works on macOS, iOS and Linux.
 
-Status: early development. See `ROADMAP.md` and `STATUS.md`. License: MIT.
+## Requirements
+
+- Swift 5.9 or later
+- macOS, iOS, or Linux (Foundation only)
+
+## Installation
+
+Add the package to your `Package.swift`:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/Zyniker13/Geist7.git", from: "0.1.0")
+],
+targets: [
+    .target(name: "MyTarget", dependencies: [.product(name: "StructuredFields", package: "Geist7")])
+]
+```
+
+## Overview
+
+A structured field value is one of three shapes:
+
+- an **Item** — a bare value with optional parameters, e.g. `ExampleCache;hit;ttl=376`
+- a **List** — comma-separated items and inner lists, e.g. `a, (b c), d`
+- a **Dictionary** — `key=value` pairs, e.g. `u=5, i`
+
+The library gives you a `Parser` to read raw header text into these shapes, a `serialize()` method to write them back out, a `Codable` bridge for typed models, and Foundation helpers for `URLRequest` and `HTTPURLResponse`.
+
+## Parsing
+
+```swift
+import StructuredFields
+
+let parser = Parser()
+
+let item = try parser.parseItem("ExampleCache;hit;ttl=376")
+let list = try parser.parseList("a, (b c), d")
+let dict = try parser.parseDictionary("u=5, i")
+```
+
+Each parse throws a `ParseError` with a `message` if the input is not a valid value of that shape.
+
+## Serializing
+
+Every shape serializes back to its canonical wire form:
+
+```swift
+item.serialize()   // "ExampleCache;hit;ttl=376"
+list.serialize()   // "a, (b c), d"
+dict.serialize()   // "u=5, i"
+```
+
+## Building values programmatically
+
+The shapes are plain value types you can construct directly:
+
+```swift
+let value = Item(
+    value: .token("ExampleCache"),
+    parameters: Parameters(entries: [
+        ("hit", .boolean(true)),
+        ("ttl", .integer(376))
+    ])!
+)
+value.serialize()   // "ExampleCache;hit;ttl=376"
+```
+
+Bare item types are the `BareItem` enum: `.integer`, `.decimal`, `.string`, `.token`, `.byteSequence`, `.boolean`, `.date`, `.displayString`. Lists and dictionaries are built from `Member`, `InnerList` and `DictionaryEntry`:
+
+```swift
+let list = List(members: [
+    .item(Item(value: .token("a"))),
+    .innerList(InnerList(items: [
+        Item(value: .token("b")),
+        Item(value: .token("c"))
+    ])),
+    .item(Item(value: .token("d")))
+])
+list.serialize()   // "a, (b c), d"
+```
+
+## Working with URLRequest and HTTPURLResponse
+
+`StructuredFieldHeader` wraps a parsed field value and auto-detects its shape:
+
+```swift
+let header = try StructuredFieldHeader("u=5, i")   // a Dictionary
+header.serialize()                                  // "u=5, i"
+```
+
+Read and write fields on requests and responses:
+
+```swift
+var request = URLRequest(url: URL(string: "https://example.com")!)
+request.setStructuredField("Priority", .dictionary(dict))
+let read = try request.structuredField("Priority")
+```
+
+```swift
+if let response = try? await session.dataTask(with: request).response as? HTTPURLResponse {
+    let value = try response.structuredField("Cache-Status")
+}
+```
+
+A List field may span multiple header lines; `StructuredFieldHeader(combining:)` joins them:
+
+```swift
+let combined = try StructuredFieldHeader(combining: ["a, b", "c"])
+combined.serialize()   // "a, b, c"
+```
+
+## Typed fields with Codable
+
+Map a `Codable` model to a structured field. A struct with a `value` property becomes an Item; a struct without one becomes a Dictionary; an array becomes a List.
+
+```swift
+struct CacheStatus: Codable, Equatable {
+    var value: Token
+    var hit: Bool?
+    var ttl: Int?
+}
+
+// Decode a raw header into the model.
+let item = try parser.parseItem("ExampleCache;hit;ttl=376")
+let status = try CacheStatus(from: StructuredFieldDecoder(item: item))
+
+// Encode the model back to its wire form.
+let wire = try StructuredFieldEncoder().encode(status).serialize()
+// "ExampleCache;hit;ttl=376"
+```
+
+The same bridge works for Lists and Dictionaries:
+
+```swift
+let dict = try parser.parseDictionary("u=5, i")
+let priority = try Priority(from: StructuredFieldDecoder(dictionary: dict))
+
+let list = try parser.parseList("ThisProxy;error=read_timeout, OtherProxy")
+let statuses = try [ProxyStatus](from: StructuredFieldDecoder(list: list))
+```
+
+Supported bare types are `Int`, `Decimal`, `String`, `Bool`, `Data`, `Date`, `Token` and `DisplayString`. Unsupported shapes throw a `FieldCodingError`.
+
+## Testing
+
+```sh
+swift test
+```
+
+The test suite includes the public HTTP WG `structured-field-tests` conformance data, held to its expected results.
+
+## License
+
+MIT. See `LICENSE`.
