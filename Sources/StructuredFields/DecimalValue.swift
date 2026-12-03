@@ -48,6 +48,41 @@ public struct DecimalValue: Equatable, Hashable, Sendable, CustomStringConvertib
     /// Whether the value is negative (zero is not negative).
     public var isNegative: Bool { rawValue < 0 }
 
+    /// Creates a decimal from a Foundation `Decimal`, or `nil` if the value
+    /// cannot be represented exactly in milli-units (i.e. it has more than
+    /// three fractional digits) or its magnitude exceeds the bound.
+    ///
+    /// This Foundation's `Decimal` exposes only `description` and
+    /// `exponent`, so the conversion parses the canonical `description`
+    /// (optional `-`, integer part, optional `.` and fractional digits)
+    /// exactly, rather than truncating a fractional milli-unit.
+    public init?(decimal: Decimal) {
+        // This Foundation's `Decimal` exposes only `description` and
+        // `exponent`, not the `NSDecimal` mantissa. `description` is the
+        // canonical decimal form (optional `-`, integer part, optional
+        // `.` and fractional digits), so parse it exactly.
+        let s = decimal.description
+        var body = s
+        var negative = false
+        if body.hasPrefix("-") {
+            negative = true
+            body.removeFirst()
+        }
+        let parts = body.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count <= 2 else { return nil }
+        let intStr = parts[0]
+        let fracStr = parts.count == 2 ? parts[1] : ""
+        guard let integer = Int(intStr), integer >= 0 else { return nil }
+        guard (0...999_999_999_999).contains(integer) else { return nil }
+        // More than three fractional digits cannot be represented exactly.
+        guard fracStr.count <= 3 else { return nil }
+        let fractional = Int(fracStr.padding(toLength: 3, withPad: "0", startingAt: 0)) ?? 0
+        guard (0...999).contains(fractional) else { return nil }
+        let magnitude = integer * 1_000 + fractional
+        guard magnitude <= DecimalValue.maxMagnitude else { return nil }
+        self.rawValue = negative ? -magnitude : magnitude
+    }
+
     /// The value as a `Double`. Lossy: for exactness use `rawValue` or
     /// `description`. Provided for convenience and tests only.
     public var doubleValue: Double { Double(rawValue) / 1_000 }

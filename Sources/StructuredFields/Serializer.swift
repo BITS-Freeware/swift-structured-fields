@@ -146,3 +146,16 @@ extension Dictionary {
         return parts.joined(separator: ", ")
     }
 }
+
+extension StructuredFieldEncoder.Node {
+    /// The wire form of this node (RFC 9651 §4.1).
+    public func serialize() -> String {
+        switch self {
+        case .bare(let b): return b.serialize()
+        case .item(let i): return i.serialize()
+        case .list(let l): return l.serialize()
+        case .innerList(let il): return il.serialize()
+        case .dictionary(let d): return d.serialize()
+        }
+    }
+}
