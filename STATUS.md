@@ -1,31 +1,28 @@
 # Status
 
-- **Current milestone:** M8 (Documentation and 0.1.0)
-- **Last done:** M7 — Foundation helpers and performance.
-- **Next step:** M8, as `ROADMAP.md` describes it.
+- **Current milestone:** M8 (Documentation and 0.1.0) — done.
+- **Last done:** M8 — README API guide, CHANGELOG, tag v0.1.0.
+- **Next step:** none — all milestones complete.
 - **Blocked on:** nothing.
 
-## M7 evidence
+## M8 evidence
 
-- `scripts/check.sh` passes locally (exit 0).
-- `StructuredFieldHeader` (item/list/dictionary) with auto-detecting parse,
-  `init(combining:)` for repeated header lines, and `serialize()`.
-- `URLRequest.structuredField(_:)` / `setStructuredField(_:_)` and
-  `HTTPURLResponse.structuredField(_:)` read and write fields, combining
-  repeated lines.
-- 20 unit tests cover the helpers (read, write, round-trip, repeated-line
-  combining, missing field, invalid value).
-- Benchmark executable parses and serializes a 20-member Dictionary with
-  Parameters 100,000 times; wired into `scripts/check.sh` (full) and
-  `--quick` (1,000). Recorded in `docs/PERF.md`: 100,000 iters, 418-byte
-  wire, 1828.716 ms total, 18.287 us/op.
-- Commit f194996.
-
-(M6 evidence moved to `docs/LOG.md`.)
+- `scripts/check.sh` passes locally (exit 0): build, all tests, conformance
+  (2162 cases, 0 unexpected failures, 734 round-tripped, 0 round-trip
+  failures), benchmark.
+- `README.md` rewritten as an API guide (install, parse, serialize, build
+  values, URLRequest/HTTPURLResponse, Codable). Every example is mirrored in
+  `Tests/StructuredFieldsTests/ReadmeExamplesTests.swift` (6 tests, all pass),
+  so the documented API and outputs are verified against the real API.
+- `CHANGELOG.md` added (0.1.0).
+- Tag `v0.1.0` created and pushed; CI green on the tag commit.
+- Commit f898327.
 
 ## Needs the Maintainer
 
-- Nothing yet.
+- Move to BITS-Freeware: the repository is public and MIT-licensed; when done
+  it should be moved to the BITS-Freeware account. This needs a GitHub account
+  action (transfer/ownership) that the maintainer must do.
 
 ## Notes
 
@@ -43,3 +40,4 @@
 - 2026-12-03: M5 — FuzzTests target: 1,000 seeded random structures round-trip (parse(serialize(v)) == v) and 10,000 seeded random byte strings never crash the parser (failures are thrown ParseError); both run in check.sh. check.sh green locally (commit 660cb80).
 - 2026-12-03: M6 — Codable mapping: StructuredFieldDecoder + StructuredFieldEncoder map Codable types to RFC 9651 values (bare items, Tokens, Display Strings, Dictionary/Parameters by CodingKeys, Lists/Inner Lists); FieldCodingError for unsupported shapes. Unit tests per type and per error; Priority/Cache-Status/Proxy-Status round-trip their RFC examples. check.sh green locally (commit 7a74fc1).
 - 2026-12-03: M7 — Foundation helpers (StructuredFieldHeader + URLRequest/HTTPURLResponse read/write, combining repeated lines) with 20 unit tests; Benchmark executable (20-member Dictionary with Parameters, 100,000 iters) wired into check.sh with a --quick mode; timings in docs/PERF.md. check.sh green locally (commit f194996).
+- 2026-12-03: M8 — README API guide (every example verified by ReadmeExamplesTests, 6 tests) + CHANGELOG.md (0.1.0); tag v0.1.0 pushed. check.sh green locally (commit f898327).

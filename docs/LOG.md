@@ -2,6 +2,22 @@
 
 Older milestone evidence, moved here from `STATUS.md` to keep that file short.
 
+## M7 evidence
+
+- `scripts/check.sh` passes locally (exit 0).
+- `StructuredFieldHeader` (item/list/dictionary) with auto-detecting parse,
+  `init(combining:)` for repeated header lines, and `serialize()`.
+- `URLRequest.structuredField(_:)` / `setStructuredField(_:_)` and
+  `HTTPURLResponse.structuredField(_:)` read and write fields, combining
+  repeated lines.
+- 20 unit tests cover the helpers (read, write, round-trip, repeated-line
+  combining, missing field, invalid value).
+- Benchmark executable parses and serializes a 20-member Dictionary with
+  Parameters 100,000 times; wired into `scripts/check.sh` (full) and
+  `--quick` (1,000). Recorded in `docs/PERF.md`: 100,000 iters, 418-byte
+  wire, 1828.716 ms total, 18.287 us/op.
+- Commit f194996.
+
 ## M6 evidence
 
 - `scripts/check.sh` passes locally (exit 0).
