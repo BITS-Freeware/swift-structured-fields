@@ -2,6 +2,22 @@
 
 Older milestone evidence, moved here from `STATUS.md` to keep that file short.
 
+## M6 evidence
+
+- `scripts/check.sh` passes locally (exit 0).
+- `StructuredFieldDecoder` and `StructuredFieldEncoder` map `Codable`
+  types to RFC 9651 values: `Int`/`Decimal`/`String`/`Bool`/`Data`/`Date`
+  to bare items, wrapper types mark Tokens and Display Strings, a
+  `Codable` struct to a Dictionary or to Parameters by `CodingKeys`,
+  arrays to Lists or Inner Lists. Unsupported shapes fail with
+  `FieldCodingError`.
+- Unit tests cover each supported type and each error; typed models of
+  Priority (RFC 9218), Cache-Status (RFC 9211) and Proxy-Status
+  (RFC 9209) round-trip their RFC examples.
+- Conformance harness unchanged: 2162 cases, 0 unexpected failures,
+  734 round-tripped, 0 round-trip failures.
+- Commit 7a74fc1.
+
 ## M5 evidence
 
 - `scripts/check.sh` passes locally (exit 0).
