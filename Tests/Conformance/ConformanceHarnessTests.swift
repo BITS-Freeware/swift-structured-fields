@@ -15,9 +15,10 @@ import StructuredFields
 /// case *not* in that list fails. Each milestone removes the cases it makes
 /// pass from the list; M4 empties it.
 final class ConformanceHarnessTests: XCTestCase {
-    /// The driver under test. Swap `StubDriver` for the real driver as the
-    /// library implements parsing (M2) and serialisation (M4).
-    private static var driver: ConformanceDriver { StubDriver() }
+    /// The driver under test. `RealDriver` parses `item` cases (M2); list and
+    /// dictionary parsing (M3) and serialisation (M4) still throw
+    /// `notImplemented` and stay tolerated via `expected-to-fail.json`.
+    private static var driver: ConformanceDriver { RealDriver() }
 
     func testConformance() throws {
         let cases = try ConformanceSuite.loadAll()
@@ -47,6 +48,9 @@ final class ConformanceHarnessTests: XCTestCase {
 
         // Report for the STATUS.md log.
         print("conformance: \(cases.count) cases, \(mustFailOK) mustFail ok, \(canFail) canFail, \(toleratedFailures) tolerated failures, \(passedInList) in-list passing, \(unexpectedFailures.count) unexpected failures")
+        if let url = URL(string: "file:///tmp/sf_unexpected.txt") {
+            try? unexpectedFailures.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
 
         // Every key in the list must correspond to a real case.
         let caseKeys = Set(cases.map(\.key))

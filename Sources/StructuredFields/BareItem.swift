@@ -39,7 +39,8 @@ public enum BareItem: Equatable, Hashable, Sendable {
     }
 
     /// Creates a validated string bare item, or `nil` if it contains a
-    /// character that is not printable ASCII (tab or 0x20...0x7E).
+    /// character that is not printable ASCII (0x20...0x7E). Tab is not
+    /// allowed inside a String.
     public init?(string: String) {
         guard BareItem.isPrintableASCII(string) else { return nil }
         self = .string(string)
@@ -76,12 +77,10 @@ public enum BareItem: Equatable, Hashable, Sendable {
     // MARK: - Character validation
 
     /// Whether every character is a printable-ASCII character allowed inside
-    /// a String: tab (0x09) or 0x20...0x7E.
+    /// a String: 0x20...0x7E. Tab (0x09) is NOT allowed inside a String.
     public static func isPrintableASCII(_ s: String) -> Bool {
         for b in s.utf8 {
-            if b == 0x09 { continue }
-            if (0x20...0x7E).contains(b) { continue }
-            return false
+            if !(0x20...0x7E).contains(b) { return false }
         }
         return true
     }

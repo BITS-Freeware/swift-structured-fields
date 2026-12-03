@@ -72,7 +72,8 @@ final class BareItemTests: XCTestCase {
     func testStringPrintableASCII() {
         // Printable ASCII: valid.
         XCTAssertNotNil(BareItem(string: "hello world"))
-        XCTAssertNotNil(BareItem(string: "tab\there"))
+        // Tab is not printable ASCII: invalid.
+        XCTAssertNil(BareItem(string: "tab\there"))
         // Non-printable: invalid.
         XCTAssertNil(BareItem(string: "line\nbreak"))
         XCTAssertNil(BareItem(string: "del\u{7F}"))
