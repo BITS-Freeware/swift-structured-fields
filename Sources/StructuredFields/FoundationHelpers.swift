@@ -73,6 +73,11 @@ public enum StructuredFieldHeader: Equatable {
     }
 }
 
+// URLRequest and HTTPURLResponse are Apple Foundation types; they do not
+// exist on Linux, so the extensions below are Apple-only. The
+// `StructuredFieldHeader` type above is available on every platform.
+#if canImport(ObjectiveC)
+
 // MARK: - URLRequest
 
 extension URLRequest {
@@ -103,3 +108,5 @@ extension HTTPURLResponse {
         return try StructuredFieldHeader(combining: [raw])
     }
 }
+
+#endif

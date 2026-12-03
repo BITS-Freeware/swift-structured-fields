@@ -65,16 +65,18 @@ final class ReadmeExamplesTests: XCTestCase {
         let parser = Parser()
         let dict = try parser.parseDictionary("u=5, i")
 
-        var request = URLRequest(url: URL(string: "https://example.com")!)
-        request.setStructuredField("Priority", .dictionary(dict))
-        let read = try request.structuredField("Priority")
-        XCTAssertEqual(read?.serialize(), "u=5, i")
-
         let header = try StructuredFieldHeader("u=5, i")
         XCTAssertEqual(header.serialize(), "u=5, i")
 
         let combined = try StructuredFieldHeader(combining: ["a, b", "c"])
         XCTAssertEqual(combined.serialize(), "a, b, c")
+
+        #if canImport(ObjectiveC)
+        var request = URLRequest(url: URL(string: "https://example.com")!)
+        request.setStructuredField("Priority", .dictionary(dict))
+        let read = try request.structuredField("Priority")
+        XCTAssertEqual(read?.serialize(), "u=5, i")
+        #endif
     }
 
     // MARK: Typed fields with Codable

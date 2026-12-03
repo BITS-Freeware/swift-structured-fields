@@ -6,6 +6,9 @@ Structured Field Values for HTTP (RFC 9651, which replaces RFC 8941) for Swift: 
 
 - Swift 5.9 or later
 - macOS, iOS, or Linux (Foundation only)
+- The `URLRequest` / `HTTPURLResponse` helpers require Apple Foundation; the
+  parsing, serializing, `Codable` and `StructuredFieldHeader` APIs build on
+  every platform.
 
 ## Installation
 

@@ -98,6 +98,10 @@ final class FoundationHelpersTests: XCTestCase {
         XCTAssertThrowsError(try StructuredFieldHeader(combining: ["a=1", "b=2"]))
     }
 
+#if canImport(ObjectiveC)
+    // URLRequest and HTTPURLResponse are Apple Foundation types; these tests
+    // only build and run on Apple platforms.
+
     // MARK: - URLRequest
 
     func testURLRequestWriteRead() throws {
@@ -166,4 +170,5 @@ final class FoundationHelpersTests: XCTestCase {
         )!
         XCTAssertThrowsError(try resp.structuredField("Cache-Status"))
     }
+#endif
 }
