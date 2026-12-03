@@ -93,7 +93,7 @@ extension ConformanceValue {
         return params
     }
 
-    /// A bare item: number, string, boolean, or a `__type` object.
+    /// A bare item: number, string, boolean, inner list, or a `__type` object.
     static func decodeBare(_ json: AnyJSON) -> ConformanceValue {
         switch json {
         case .int(let i):
@@ -104,6 +104,9 @@ extension ConformanceValue {
             return .string(s)
         case .bool(let b):
             return .boolean(b)
+        case .array(let a):
+            // Inner list: array of items
+            return .list(a.map { decodeItem($0) })
         case .object(let o):
             guard let type = o["__type"]?.stringValue,
                   let value = o["value"] else {

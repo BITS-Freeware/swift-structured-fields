@@ -15,9 +15,9 @@ import StructuredFields
 /// case *not* in that list fails. Each milestone removes the cases it makes
 /// pass from the list; M4 empties it.
 final class ConformanceHarnessTests: XCTestCase {
-    /// The driver under test. `RealDriver` parses `item` cases (M2); list and
-    /// dictionary parsing (M3) and serialisation (M4) still throw
-    /// `notImplemented` and stay tolerated via `expected-to-fail.json`.
+    /// The driver under test. `RealDriver` parses item, list and dictionary
+    /// cases (M2/M3); serialisation (M4) still throws `notImplemented` and
+    /// stays tolerated via `expected-to-fail.json`.
     private static var driver: ConformanceDriver { RealDriver() }
 
     func testConformance() throws {

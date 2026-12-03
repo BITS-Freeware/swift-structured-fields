@@ -11,12 +11,18 @@ public struct RealDriver: ConformanceDriver {
     public init() {}
 
     public func parse(_ c: ConformanceCase) throws -> ConformanceValue {
-        guard c.headerType == .item else {
-            throw ConformanceDriverError.notImplemented
-        }
         let input = (c.raw ?? []).joined(separator: ", ")
-        let item = try Parser().parseItem(input)
-        return ConformanceValue(item: item)
+        switch c.headerType {
+        case .item:
+            let item = try Parser().parseItem(input)
+            return ConformanceValue(item: item)
+        case .list:
+            let list = try Parser().parseList(input)
+            return ConformanceValue(list: list)
+        case .dictionary:
+            let dict = try Parser().parseDictionary(input)
+            return ConformanceValue(dictionary: dict)
+        }
     }
 
     public func serialize(_ c: ConformanceCase) throws -> [String] {
@@ -33,6 +39,34 @@ extension ConformanceValue {
             ConformanceParam(key: $0.key, value: ConformanceValue(bare: $0.value))
         }
         self = .item(ConformanceValue(bare: item.value), params)
+    }
+
+    /// Build the suite's value tree from a parsed `List`.
+    init(list: List) {
+        self = .list(list.members.map { ConformanceValue(member: $0) })
+    }
+
+    /// Build the suite's value tree from a parsed `Dictionary`.
+    init(dictionary: Dictionary) {
+        self = .dictionary(dictionary.entries.map {
+            ConformancePair(key: $0.key, item: ConformanceValue(member: $0.value))
+        })
+    }
+
+    /// Build the suite's value tree from a list/dictionary `Member`.
+    ///
+    /// An item member is `[value, params]`. An inner-list member is an item
+    /// whose value is a list: `[[item, ...], params]`.
+    init(member: Member) {
+        switch member {
+        case .item(let item):
+            self = ConformanceValue(item: item)
+        case .innerList(let inner):
+            let params = inner.parameters.entries.map {
+                ConformanceParam(key: $0.key, value: ConformanceValue(bare: $0.value))
+            }
+            self = .item(.list(inner.items.map { ConformanceValue(item: $0) }), params)
+        }
     }
 
     /// Build the suite's value tree from a bare item.

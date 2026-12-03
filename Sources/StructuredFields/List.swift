@@ -27,6 +27,11 @@ public struct List: Equatable, Hashable, Sendable {
         self.members = members
     }
 
+    /// Creates an empty list.
+    public init() {
+        self.members = []
+    }
+
     /// The number of members.
     public var count: Int { members.count }
 

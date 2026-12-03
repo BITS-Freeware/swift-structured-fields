@@ -68,26 +68,24 @@ public struct Parser: Sendable {
     // MARK: - Item
 
     /// Parse an item: a bare value followed by optional parameters.
+    /// No OWS is allowed before `;` (RFC 9651); only spaces (not tabs)
+    /// are allowed after `;`.
+    /// Duplicate parameter keys: last value wins, first position kept.
     private func parseItem(_ c: inout Cursor) throws -> Item {
         let bare = try parseBare(&c)
         var params: [(key: String, value: BareItem)] = []
-        while true {
-            // OWS (space or tab) is allowed only when a ";" follows. If the
-            // next non-OWS byte is not ";", the OWS is trailing and must be
-            // spaces only (checked by the caller), so leave it unconsumed.
-            let saved = c.pos
-            c.skipOWS()
-            guard c.current == 0x3B /* ; */ else {
-                c.pos = saved
-                break
-            }
+        while c.current == 0x3B { // ;
             c.advance()
-            c.skipOWS()
+            c.skipSpaces()
             let param = try parseParam(&c)
-            params.append(param)
+            if let i = params.firstIndex(where: { $0.key == param.key }) {
+                params[i] = param
+            } else {
+                params.append(param)
+            }
         }
         guard let parameters = Parameters(entries: params) else {
-            throw ParseError("invalid or duplicate parameter key")
+            throw ParseError("invalid parameter key")
         }
         return Item(value: bare, parameters: parameters)
     }
@@ -96,9 +94,9 @@ public struct Parser: Sendable {
 
     /// Parse a single parameter: `key [ "=" item-bare ]`.
     /// A bare key (no `=`) has the value `true`.
+    /// No OWS is allowed before or after `=` (RFC 9651).
     private func parseParam(_ c: inout Cursor) throws -> (key: String, value: BareItem) {
         let key = try parseKey(&c)
-        c.skipOWS()
         if c.current == 0x3D /* = */ {
             c.advance()
             let value = try parseBare(&c)
@@ -390,5 +388,130 @@ public struct Parser: Sendable {
         var t = s.replacingOccurrences(of: "=", with: "")
         while t.count % 4 != 0 { t.append("=") }
         return Data(base64Encoded: t)
+    }
+
+    // MARK: - Lists and dictionaries (M3)
+
+    /// Parse a List from a single field line (or several joined with `", "`).
+    /// Leading and trailing whitespace is spaces only; a tab at the boundary
+    /// is rejected. OWS (spaces and tabs) is allowed around commas.
+    public func parseList(_ input: String) throws -> List {
+        var c = Cursor(input)
+        c.skipSpaces()
+        guard c.current != nil else { return List() }
+        var members: [Member] = []
+        repeat {
+            members.append(try parseMember(&c))
+            c.skipOWS()
+            if c.current == 0x2C { // ,
+                c.advance()
+                c.skipOWS()
+            } else {
+                break
+            }
+        } while true
+        c.skipSpaces()
+        guard c.current == nil else { throw ParseError("trailing data in list") }
+        return List(members: members)
+    }
+
+    /// Parse a Dictionary from a single field line (or several joined with `", "`).
+    /// Leading and trailing whitespace is spaces only; a tab at the boundary
+    /// is rejected. OWS (spaces and tabs) is allowed around commas.
+    public func parseDictionary(_ input: String) throws -> Dictionary {
+        var c = Cursor(input)
+        c.skipSpaces()
+        guard c.current != nil else { return Dictionary() }
+        var dict = Dictionary()
+        repeat {
+            let key = try parseKey(&c)
+            if c.current == 0x3D { // =
+                c.advance()
+                let value = try parseMember(&c)
+                dict = dict.replacingValue(value, forKey: key)
+            } else {
+                // Missing value: the key is followed by `,` or end.
+                // The value is the boolean `true`, possibly with params.
+                var params: [(key: String, value: BareItem)] = []
+                while c.current == 0x3B {
+                    c.advance()
+                    c.skipSpaces()
+                    let param = try parseParam(&c)
+                    if let i = params.firstIndex(where: { $0.key == param.key }) {
+                        params[i] = param
+                    } else {
+                        params.append(param)
+                    }
+                }
+                let parameters = Parameters(entries: params) ?? Parameters()
+                let boolItem = Item(value: .boolean(true), parameters: parameters)
+                dict = dict.replacingValue(.item(boolItem), forKey: key)
+            }
+            c.skipOWS()
+            if c.current == 0x2C { // ,
+                c.advance()
+                c.skipOWS()
+            } else {
+                break
+            }
+        } while true
+        c.skipSpaces()
+        guard c.current == nil else { throw ParseError("trailing data in dictionary") }
+        return dict
+    }
+
+    /// Parse a single member: an inner list `(...)` or a bare item with
+    /// optional parameters. No OWS is allowed before the member (the caller
+    /// is responsible for skipping any allowed OWS).
+    private func parseMember(_ c: inout Cursor) throws -> Member {
+        if c.current == 0x28 { // (
+            return .innerList(try parseInnerListContents(&c))
+        }
+        return .item(try parseItem(&c))
+    }
+
+    /// Parse the contents of an inner list, up to and including the closing
+    /// `)`. Items are separated by one or more spaces (0x20); a tab or a
+    /// missing separator is a failure. Parameters after the closing `)`
+    /// belong to the inner list itself.
+    private func parseInnerListContents(_ c: inout Cursor) throws -> InnerList {
+        guard c.current == 0x28 else { throw ParseError("expected '('") } // (
+        c.advance()
+        var items: [Item] = []
+        c.skipSpaces()
+        if c.current == 0x29 { // )
+            c.advance()
+        } else {
+            repeat {
+                items.append(try parseItem(&c))
+                // After an item, the next byte must be a space (separator), a
+                // closing paren, or end-of-input. A tab or any other byte is
+                // a failure.
+                guard c.current == 0x20 || c.current == 0x29 || c.current == nil else {
+                    throw ParseError("inner list items must be separated by a space")
+                }
+                if c.current == 0x20 {
+                    c.advance()
+                    c.skipSpaces()
+                    // After skipping spaces, if we hit ')' we're done.
+                    if c.current == 0x29 {
+                        break
+                    }
+                } else {
+                    break
+                }
+            } while true
+            guard c.current == 0x29 else { throw ParseError("expected ')' in inner list") } // )
+            c.advance()
+        }
+        // Parse parameters attached to the inner list itself.
+        var params = Parameters()
+        while c.current == 0x3B { // ;
+            c.advance()
+            c.skipSpaces()
+            let param = try parseParam(&c)
+            params = params.replacingValue(param.value, forKey: param.key)
+        }
+        return InnerList(items: items, parameters: params)
     }
 }

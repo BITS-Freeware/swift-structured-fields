@@ -28,10 +28,13 @@ public struct Item: Equatable, Hashable, Sendable {
 public struct InnerList: Equatable, Hashable, Sendable {
     /// The items, in order.
     public let items: [Item]
+    /// Parameters attached to the inner list itself (after the closing `)`).
+    public let parameters: Parameters
 
     /// Creates an inner list from items.
-    public init(items: [Item]) {
+    public init(items: [Item], parameters: Parameters = Parameters()) {
         self.items = items
+        self.parameters = parameters
     }
 
     /// The number of items.
