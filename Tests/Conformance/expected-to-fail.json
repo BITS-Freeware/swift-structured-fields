@@ -1,14 +1,1 @@
-[
-  "serialisation-tests/number.json::decimal with 12 integer digits and no rounding - serialize",
-  "serialisation-tests/number.json::round positive odd decimal - serialize",
-  "serialisation-tests/number.json::round positive even decimal - serialize",
-  "serialisation-tests/number.json::round negative odd decimal - serialize",
-  "serialisation-tests/number.json::round negative even decimal - serialize",
-  "serialisation-tests/number.json::decimal round up to integer part - serialize",
-  "serialisation-tests/number.json::round tie to even, below the midpoint as a float - serialize",
-  "serialisation-tests/number.json::round negative tie to even, below the midpoint as a float - serialize",
-  "serialisation-tests/number.json::round tie to even, second below-midpoint witness - serialize",
-  "serialisation-tests/number.json::round tie to even, above the midpoint as a float - serialize",
-  "serialisation-tests/number.json::negative decimal rounds to zero - serialize",
-  "serialisation-tests/number.json::negative midpoint decimal rounds tie to even zero - serialize"
-]
+[]

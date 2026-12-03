@@ -16,8 +16,8 @@ import StructuredFields
 /// pass from the list; M4 empties it.
 final class ConformanceHarnessTests: XCTestCase {
     /// The driver under test. `RealDriver` parses item, list and dictionary
-    /// cases (M2/M3); serialisation (M4) still throws `notImplemented` and
-    /// stays tolerated via `expected-to-fail.json`.
+    /// cases (M2/M3) and serialises them (M4); the round-trip check re-serialises
+    /// every accepted parse case and compares it to its `canonical`/`raw`.
     private static var driver: ConformanceDriver { RealDriver() }
 
     func testConformance() throws {
@@ -30,6 +30,8 @@ final class ConformanceHarnessTests: XCTestCase {
         var passedInList = 0
         var mustFailOK = 0
         var canFail = 0
+        var roundTripped = 0
+        var roundTripFailures: [String] = []
 
         for c in cases {
             let passed = Self.check(c, driver: driver)
@@ -46,10 +48,31 @@ final class ConformanceHarnessTests: XCTestCase {
             }
         }
 
+        // Round-trip check (M4): every parse case the driver accepts must
+        // serialise back to its `canonical` (or `raw` when there is none).
+        for c in cases where c.isParse && !c.mustFail {
+            do {
+                let lines = try driver.roundTrip(c)
+                let target = c.canonical ?? c.raw ?? []
+                if lines == target {
+                    roundTripped += 1
+                } else {
+                    roundTripFailures.append("\(c.key) -> \(lines) != \(target)")
+                }
+            } catch {
+                if !c.canFail {
+                    roundTripFailures.append("\(c.key) (threw)")
+                }
+            }
+        }
+
         // Report for the STATUS.md log.
-        print("conformance: \(cases.count) cases, \(mustFailOK) mustFail ok, \(canFail) canFail, \(toleratedFailures) tolerated failures, \(passedInList) in-list passing, \(unexpectedFailures.count) unexpected failures")
+        print("conformance: \(cases.count) cases, \(mustFailOK) mustFail ok, \(canFail) canFail, \(toleratedFailures) tolerated failures, \(passedInList) in-list passing, \(unexpectedFailures.count) unexpected failures, \(roundTripped) round-tripped, \(roundTripFailures.count) round-trip failures")
         if let url = URL(string: "file:///tmp/sf_unexpected.txt") {
             try? unexpectedFailures.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+        if let url = URL(string: "file:///tmp/sf_roundtrip.txt") {
+            try? roundTripFailures.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
         }
 
         // Every key in the list must correspond to a real case.
@@ -64,6 +87,12 @@ final class ConformanceHarnessTests: XCTestCase {
         XCTAssert(
             unexpectedFailures.isEmpty,
             "\(unexpectedFailures.count) case(s) failed that are not in expected-to-fail.json: \(unexpectedFailures.prefix(10).joined(separator: ", "))"
+        )
+
+        // Every accepted parse case must round-trip to its canonical form.
+        XCTAssert(
+            roundTripFailures.isEmpty,
+            "\(roundTripFailures.count) parse case(s) did not round-trip: \(roundTripFailures.prefix(10).joined(separator: "; "))"
         )
     }
 

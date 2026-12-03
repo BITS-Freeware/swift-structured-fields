@@ -15,6 +15,10 @@ import Foundation
 public protocol ConformanceDriver: Sendable {
     func parse(_ c: ConformanceCase) throws -> ConformanceValue
     func serialize(_ c: ConformanceCase) throws -> [String]
+    /// Parse the case's `raw` field lines and serialise the result back to
+    /// field lines, for the round-trip check (M4): a parse case must
+    /// serialise to its `canonical` (or `raw` when there is none).
+    func roundTrip(_ c: ConformanceCase) throws -> [String]
 }
 
 public enum ConformanceDriverError: Error, Equatable {
@@ -30,6 +34,9 @@ public struct StubDriver: ConformanceDriver {
         throw ConformanceDriverError.notImplemented
     }
     public func serialize(_ c: ConformanceCase) throws -> [String] {
+        throw ConformanceDriverError.notImplemented
+    }
+    public func roundTrip(_ c: ConformanceCase) throws -> [String] {
         throw ConformanceDriverError.notImplemented
     }
 }

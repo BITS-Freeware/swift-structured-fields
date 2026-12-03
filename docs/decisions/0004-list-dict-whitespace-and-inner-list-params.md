@@ -38,5 +38,5 @@ had to absorb:
   `parseDictionary`) use `skipSpaces()` at the boundaries and `skipOWS()`
   around `,`, mirroring the suite's tab rules.
 - Serialisation (M4) must emit inner-list parameters after `)` and must
-  normalise whitespace to the canonical form (single spaces, no OWS around
-  `,` in the canonical output).
+  normalise whitespace to the canonical form: members are separated by a
+  single `, ` (comma + space), with no other OWS.
