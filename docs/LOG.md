@@ -2,6 +2,22 @@
 
 Older milestone evidence, moved here from `STATUS.md` to keep that file short.
 
+## M5 evidence
+
+- `scripts/check.sh` passes locally (exit 0).
+- New `FuzzTests` target, run by `swift test` inside `check.sh`:
+  - `testRoundTripOfSeededRandomStructures`: 1,000 seeded (SplitMix64,
+    seed 0x5EED) random structures cycling item/list/dictionary, with all
+    bare item types, nested inner lists and parameters on everything;
+    checks `parse(serialize(value)) == value`. Passed.
+  - `testRandomByteStringsNeverCrashAndFailWithThrownErrors`: 10,000 seeded
+    (seed 0xBEEF) random byte strings fed to `parseItem`, `parseList` and
+    `parseDictionary`; never crashes, every failure is a thrown
+    `ParseError`. Passed.
+- Conformance harness unchanged: 2162 cases, 0 unexpected failures,
+  734 round-tripped, 0 round-trip failures.
+- Commit 660cb80.
+
 ## M4 evidence
 
 - `scripts/check.sh` passes locally (exit 0).
