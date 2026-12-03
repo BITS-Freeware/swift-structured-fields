@@ -29,5 +29,10 @@ let package = Package(
                 .copy("expected-to-fail.json"),
             ]
         ),
+        .testTarget(
+            name: "FuzzTests",
+            dependencies: ["StructuredFields"],
+            path: "Tests/FuzzTests"
+        ),
     ]
 )
