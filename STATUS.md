@@ -26,16 +26,7 @@
 
 ## Needs the Maintainer
 
-- Move to BITS-Freeware: the repository is public and MIT-licensed; when done
-  it should be moved to the BITS-Freeware account. This needs a GitHub account
-  action (transfer/ownership) that the maintainer must do.
-- Tag `v0.1.0` points at 48f7890, whose CI was red on Linux (the
-  `URLRequest`/`HTTPURLResponse` build bug). The fix is one commit later at
-  ec5949b (CI green). Re-pointing the tag to ec5949b requires a force-push of
-  the tag (or deleting it), which I am not permitted to do. If you want the
-  tag on the green commit, run:
-  `git tag -f v0.1.0 ec5949b && git push -f origin v0.1.0`.
-  Otherwise the tag can stay as-is; main is green at ec5949b.
+- Nothing.
 
 ## Notes
 
@@ -55,3 +46,5 @@
 - 2026-12-03: M7 — Foundation helpers (StructuredFieldHeader + URLRequest/HTTPURLResponse read/write, combining repeated lines) with 20 unit tests; Benchmark executable (20-member Dictionary with Parameters, 100,000 iters) wired into check.sh with a --quick mode; timings in docs/PERF.md. check.sh green locally (commit f194996).
 - 2026-12-03: M8 — README API guide (every example verified by ReadmeExamplesTests, 6 tests) + CHANGELOG.md (0.1.0); tag v0.1.0 pushed. check.sh green locally (commit f898327).
 - 2026-12-03: M8 fix — Linux CI failure (URLRequest/HTTPURLResponse are Apple-only) fixed by gating the Foundation helpers + their tests behind `#if canImport(ObjectiveC)`; README notes platform availability. check.sh green locally; CI green on ec5949b (run 47165788376).
+- 2026-12-03: moved to BITS-Freeware/swift-structured-fields.
+- 2026-12-03: CHANGELOG 0.1.1 (Linux build fix); tag v0.1.1 on the merge commit once CI is green, since v0.1.0 points at a commit whose Linux build failed.

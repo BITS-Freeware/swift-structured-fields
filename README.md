@@ -16,10 +16,10 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Zyniker13/Geist7.git", from: "0.1.0")
+    .package(url: "https://github.com/BITS-Freeware/swift-structured-fields.git", from: "0.1.1")
 ],
 targets: [
-    .target(name: "MyTarget", dependencies: [.product(name: "StructuredFields", package: "Geist7")])
+    .target(name: "MyTarget", dependencies: [.product(name: "StructuredFields", package: "swift-structured-fields")])
 ]
 ```
 
