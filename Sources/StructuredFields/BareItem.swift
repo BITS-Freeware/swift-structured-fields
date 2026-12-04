@@ -28,7 +28,7 @@ public enum BareItem: Equatable, Hashable, Sendable {
     /// Creates a validated integer bare item, or `nil` if the magnitude
     /// exceeds 999,999,999,999,999.
     public init?(integer: Int) {
-        guard abs(integer) <= BareItem.maxIntegerMagnitude else { return nil }
+        guard integer.magnitude <= UInt(BareItem.maxIntegerMagnitude) else { return nil }
         self = .integer(integer)
     }
 
