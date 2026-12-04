@@ -48,21 +48,27 @@ final class FuzzTests: XCTestCase {
             let input = String(decoding: bytes, as: UTF8.self)
 
             do {
-                _ = try parser.parseItem(input)
+                let value = try parser.parseItem(input)
+                // Whatever parses must serialize and re-parse to the same value.
+                XCTAssertEqual(try parser.parseItem(value.serialize()), value, "item round trip of random input failed: \(input.debugDescription)")
                 parsed += 1
             } catch let e as ParseError {
                 _ = e.message
                 failed += 1
             }
             do {
-                _ = try parser.parseList(input)
+                let value = try parser.parseList(input)
+                // Whatever parses must serialize and re-parse to the same value.
+                XCTAssertEqual(try parser.parseList(value.serialize()), value, "list round trip of random input failed: \(input.debugDescription)")
                 parsed += 1
             } catch let e as ParseError {
                 _ = e.message
                 failed += 1
             }
             do {
-                _ = try parser.parseDictionary(input)
+                let value = try parser.parseDictionary(input)
+                // Whatever parses must serialize and re-parse to the same value.
+                XCTAssertEqual(try parser.parseDictionary(value.serialize()), value, "dictionary round trip of random input failed: \(input.debugDescription)")
                 parsed += 1
             } catch let e as ParseError {
                 _ = e.message
