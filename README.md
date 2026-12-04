@@ -118,7 +118,7 @@ combined.serialize()   // "a, b, c"
 
 ## Typed fields with Codable
 
-Map a `Codable` model to a structured field. A struct with a `value` property becomes an Item; a struct without one becomes a Dictionary; an array becomes a List.
+Map a `Codable` model to a structured field. A struct with a `value` property becomes an Item; a struct without one, or whose `value` is an array, becomes a Dictionary; an array becomes a List.
 
 ```swift
 struct CacheStatus: Codable, Equatable {

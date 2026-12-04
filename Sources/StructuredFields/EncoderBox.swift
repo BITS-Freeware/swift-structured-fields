@@ -62,7 +62,14 @@ extension StructuredFieldEncoder {
 
         private func makeKeyedNode(path: String) throws -> Node {
             let entries = try resolved(path: path)
-            if hasValue {
+            // An array-valued `value` cannot be an Item's bare value, so the
+            // struct is a Dictionary with a `value` member (`value=(1 2)`).
+            let valueIsArray = entries.contains { entry in
+                guard entry.key == "value" else { return false }
+                if case .innerList = entry.node { return true }
+                return false
+            }
+            if hasValue && !valueIsArray {
                 // An Item: `value` is the bare value, the rest are parameters.
                 var bareValue: BareItem?
                 var params: [(key: String, value: BareItem)] = []

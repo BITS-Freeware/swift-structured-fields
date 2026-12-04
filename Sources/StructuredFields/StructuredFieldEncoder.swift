@@ -11,7 +11,8 @@ import Foundation
 /// - An array `[T]` → a List (at the top level) or an Inner List (nested).
 /// - A struct → a Dictionary (at the top level) or an Item (when it has a
 ///   property named `value`, which becomes the bare value and the other
-///   properties become parameters).
+///   properties become parameters). An array-valued `value` makes the
+///   struct a Dictionary with a `value` member instead.
 public struct StructuredFieldEncoder: Encoder {
     /// A node in the value tree being built.
     public enum Node: Sendable {
