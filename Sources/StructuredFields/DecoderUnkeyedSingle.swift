@@ -90,8 +90,8 @@ struct DecoderUnkeyedContainer: UnkeyedDecodingContainer {
     }
 
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
-        let member = members[currentIndex]
-        index.value += 1
+        let position = currentIndex
+        let member = try nextMember()
         // A Token, Display String, Decimal, Date or Data is a bare item, not
         // a keyed struct, so route it through BareValue.decode instead of
         // synthesized Codable.
@@ -106,17 +106,27 @@ struct DecoderUnkeyedContainer: UnkeyedDecodingContainer {
         case .item(let i): node = .item(i)
         case .innerList(let il): node = .innerList(il)
         }
-        let child = decoder.child(node, key: AnyCodingKey(index: currentIndex))
+        let child = decoder.child(node, key: AnyCodingKey(index: position))
         return try T(from: child)
     }
 
+    /// The member at the current index, which then advances; throws when
+    /// the container is at its end.
+    private func nextMember() throws -> Member {
+        guard !isAtEnd else {
+            throw FieldCodingError("no more members (there are \(members.count)) at \(decoder.pathString)")
+        }
+        defer { index.value += 1 }
+        return members[currentIndex]
+    }
+
     private func decodeBare<T: Decodable>(as type: T.Type) throws -> T {
-        let member = members[currentIndex]
-        index.value += 1
+        let position = currentIndex
+        let member = try nextMember()
         guard case .item(let i) = member else {
             throw FieldCodingError("expected a bare item in list at \(decoder.pathString)")
         }
-        let child = decoder.child(.bare(i.value), key: AnyCodingKey(index: currentIndex))
+        let child = decoder.child(.bare(i.value), key: AnyCodingKey(index: position))
         return try T(from: child)
     }
 }

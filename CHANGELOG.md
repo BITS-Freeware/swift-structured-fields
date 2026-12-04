@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Empty arrays encode as the empty Inner List `()`, a top-level `[[T]]` encodes as a List of Inner Lists, and shapes with no structured-field form (nested structs, `[String: T]`, arrays of arrays inside a struct) throw an error that says why instead of "no value was encoded".
 - The encoder no longer calls `fatalError` for nested keyed containers, nested unkeyed containers in a list, or `superEncoder`; it throws. `nestedUnkeyedContainer(forKey:)` no longer drops its contents.
 - A struct whose `value` property is an array encodes as a Dictionary (`value=(1 2)`), as the decoder reads it, instead of throwing because an Item's value must be a bare item.
+- The Codable decoder labels each List or Inner List element with its own index in the coding path (it used the next element's index), and decoding past the end of an unkeyed container throws instead of trapping.
 - Dates outside the 15-digit range throw when encoded.
 - `StructuredFieldHeader(combining:)` now combines repeated Dictionary lines (RFC 9651 section 4.2).
 - The typed `StructuredFieldHeader(_:as:)` and `StructuredFieldHeader(combining:as:)` follow RFC 9651 section 4.2 exactly: an empty value is an empty List or Dictionary (an error for an Item), and empty lines are joined like any other, so `["1", "", "42"]` as a List is an error. The untyped `init(combining:)` still skips empty lines.
