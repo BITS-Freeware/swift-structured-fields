@@ -138,7 +138,7 @@ extension StructuredFieldEncoder {
         if let data = value as? Data {
             return .bare(.byteSequence(data))
         }
-        let child = StructuredFieldEncoder(node: .bare(.boolean(false)), codingPath: codingPath)
+        let child = StructuredFieldEncoder(codingPath: codingPath)
         try value.encode(to: child)
         return try child.finish()
     }
@@ -153,27 +153,25 @@ extension StructuredFieldEncoder {
     }
 
     /// A decimal bare item. Per RFC 9651 §4.1.5 the value is rounded to three
-    /// fractional digits (half to even). Non-finite or too-large values throw.
+    /// fractional digits, half to even. The shortest decimal form of the value
+    /// is rounded, so `0.5015` gives `0.502` as the httpwg suite requires.
+    /// Non-finite or too-large values throw.
     func decimalBare(_ value: Double) throws -> BareItem {
-        let milli = (value * 1000).rounded(.toNearestOrEven)
-        guard value.isFinite, abs(milli) <= Double(DecimalValue.maxMagnitude),
-              let raw = Int(exactly: milli), let dv = DecimalValue(rawMilliUnits: raw)
-        else {
+        guard value.isFinite, let dv = DecimalValue(roundingNumeral: value.description) else {
             throw FieldCodingError("decimal \(value) out of range at \(pathString)")
         }
         return .decimal(dv)
     }
 
     func decimalBare(_ value: Float) throws -> BareItem {
-        try decimalBare(Double(value))
+        guard value.isFinite, let dv = DecimalValue(roundingNumeral: value.description) else {
+            throw FieldCodingError("decimal \(value) out of range at \(pathString)")
+        }
+        return .decimal(dv)
     }
 
     func decimalBare(_ value: Decimal) throws -> BareItem {
-        if let dv = DecimalValue(decimal: value) { return .decimal(dv) }
-        var input = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &input, 3, .bankers)
-        guard let dv = DecimalValue(decimal: rounded) else {
+        guard !value.isNaN, let dv = DecimalValue(roundingNumeral: value.description) else {
             throw FieldCodingError("decimal \(value) out of range at \(pathString)")
         }
         return .decimal(dv)
