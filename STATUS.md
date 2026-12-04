@@ -26,7 +26,9 @@
 
 ## Needs the Maintainer
 
-- Nothing.
+- Decide whether to rename the public types that shadow the standard library
+  (`Dictionary`, `List`, `Item`, `Parser`, `Token`); this is a breaking change.
+- Decide on Swift 6 language mode (not enabled).
 
 ## Notes
 
@@ -48,3 +50,7 @@
 - 2026-12-03: M8 fix — Linux CI failure (URLRequest/HTTPURLResponse are Apple-only) fixed by gating the Foundation helpers + their tests behind `#if canImport(ObjectiveC)`; README notes platform availability. check.sh green locally; CI green on ec5949b (run 47165788376).
 - 2026-12-03: moved to BITS-Freeware/swift-structured-fields.
 - 2026-12-03: CHANGELOG 0.1.1 (Linux build fix); tag v0.1.1 on the merge commit once CI is green, since v0.1.0 points at a commit whose Linux build failed.
+- 2026-12-04: Audit fixes (linear-time parsing, encoder range/rounding/shape
+  errors, no `fatalError`, typed headers, space-only trimming, file splits,
+  hostile-input tests, 5.10 CI job). See CHANGELOG Unreleased and
+  docs/decisions/0005.

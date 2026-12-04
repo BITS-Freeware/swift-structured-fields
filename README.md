@@ -4,7 +4,7 @@ Structured Field Values for HTTP (RFC 9651, which replaces RFC 8941) for Swift: 
 
 ## Requirements
 
-- Swift 5.9 or later
+- Swift 5.10 or later
 - macOS, iOS, or Linux (Foundation only)
 - The `URLRequest` / `HTTPURLResponse` helpers require Apple Foundation; the
   parsing, serializing, `Codable` and `StructuredFieldHeader` APIs build on
@@ -146,7 +146,20 @@ let list = try parser.parseList("ThisProxy;error=read_timeout, OtherProxy")
 let statuses = try [ProxyStatus](from: StructuredFieldDecoder(list: list))
 ```
 
+This is a typed-header convenience, not general `Codable` support. A struct maps to an Item or a Dictionary and an array to a List or Inner List; a nested struct, a dictionary-typed property or an array of arrays inside a struct has no structured-field form and throws a `FieldCodingError` that says so. An empty array encodes as the empty Inner List `()`. Integers outside plus or minus 999,999,999,999,999 throw; a `Double` or `Float` is rounded to three fractional digits (RFC 9651 section 4.1.5) and throws only if it is not finite or is too large.
+
 Supported bare types are `Int`, `Decimal`, `String`, `Bool`, `Data`, `Date`, `Token` and `DisplayString`. Unsupported shapes throw a `FieldCodingError`.
+
+## Header shapes and repeated lines
+
+`StructuredFieldHeader(_:)` guesses the shape (Item, then List, then Dictionary), so the one-key Dictionary `a` parses as the Item `a`. When the specification of the header tells you the shape, say so:
+
+```swift
+let dict = try StructuredFieldHeader("a", as: .dictionary)
+let combined = try StructuredFieldHeader(combining: ["a=1", "b=2"], as: .dictionary)
+```
+
+Repeated header lines are joined with `, ` and parsed as the field's type (RFC 9651 section 4.2), so Lists and Dictionaries can repeat; an Item cannot. Only spaces are ignored at the start and end of a value; a tab or a non-breaking space is rejected.
 
 ## Testing
 
