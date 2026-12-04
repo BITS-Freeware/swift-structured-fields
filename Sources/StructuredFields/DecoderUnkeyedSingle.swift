@@ -95,8 +95,7 @@ struct DecoderUnkeyedContainer: UnkeyedDecodingContainer {
         // A Token, Display String, Decimal, Date or Data is a bare item, not
         // a keyed struct, so route it through BareValue.decode instead of
         // synthesized Codable.
-        if type == Token.self || type == DisplayString.self || type == Decimal.self
-            || type == Date.self || type == Data.self {
+        if BareValue.isBareType(type) {
             guard case .item(let i) = member else {
                 throw FieldCodingError("expected a bare item in list at \(decoder.pathString)")
             }
@@ -199,6 +198,9 @@ struct DecoderSingleContainer: SingleValueDecodingContainer {
     }
 
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
+        if BareValue.isBareType(type) {
+            return try BareValue.decode(bare, as: type, path: decoder.pathString)
+        }
         let child = StructuredFieldDecoder(node: .bare(bare), codingPath: decoder.codingPath)
         return try T(from: child)
     }

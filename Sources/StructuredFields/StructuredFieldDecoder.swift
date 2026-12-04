@@ -238,9 +238,17 @@ private struct KeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
         // A Token, Display String, Decimal, Date or Data is a bare item, not
         // a keyed struct, so route it through BareValue.decode instead of
         // synthesized Codable.
-        if (type == Token.self || type == DisplayString.self || type == Decimal.self
-            || type == Date.self || type == Data.self), case .bare(let bare) = node {
-            return try BareValue.decode(bare, as: type, path: decoder.pathString)
+        if BareValue.isBareType(type) {
+            switch node {
+            case .bare(let bare):
+                return try BareValue.decode(bare, as: type, path: decoder.pathString)
+            case .item(let item):
+                // A Dictionary member: the Item's value (parameters ignored,
+                // as in `singleValueContainer()`).
+                return try BareValue.decode(item.value, as: type, path: decoder.pathString)
+            default:
+                break
+            }
         }
         let child = decoder.child(node, key: key)
         return try T(from: child)

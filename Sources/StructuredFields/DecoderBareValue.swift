@@ -3,6 +3,14 @@ import Foundation
 // MARK: - Bare value decoding
 
 enum BareValue {
+    /// Whether `type` is one of the Foundation or library types that map to
+    /// a single bare item but whose own `Decodable` conformance expects some
+    /// other shape (for example `Date` reads a `Double`).
+    static func isBareType<T>(_ type: T.Type) -> Bool {
+        type == Token.self || type == DisplayString.self || type == Decimal.self
+            || type == Date.self || type == Data.self
+    }
+
     static func decode<T>(_ bare: BareItem, as type: T.Type, path: String) throws -> T {
         if type == Bool.self, case .boolean(let b) = bare {
             return b as! T

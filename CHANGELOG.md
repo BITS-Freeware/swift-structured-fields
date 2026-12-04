@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `BareItem(integer:)` and `DecimalValue(rawMilliUnits:)` return `nil` for `Int.min` instead of trapping.
 - The Codable encoder rounds `Double`, `Float` and `Decimal` values to three fractional digits (half to even) as RFC 9651 section 4.1.5 requires, instead of throwing for values such as `3.14159`. The shortest decimal form of the value is rounded, so `0.5015` encodes as `0.502` and `2.0005` as `2.0`, matching the httpwg serialisation tests. Non-finite and too-large values still throw.
 - A value whose `encode(to:)` encodes nothing now throws instead of being written as `?0`.
+- The Codable decoder reads `Token`, `DisplayString`, `Decimal`, `Date` and `Data` from Dictionary members and through `singleValueContainer().decode(_:)`. They used to fail there (for example "cannot decode Double from date"), so a struct with such a field did not round-trip through a Dictionary.
 - Empty arrays encode as the empty Inner List `()`, a top-level `[[T]]` encodes as a List of Inner Lists, and shapes with no structured-field form (nested structs, `[String: T]`, arrays of arrays inside a struct) throw an error that says why instead of "no value was encoded".
 - The encoder no longer calls `fatalError` for nested keyed containers, nested unkeyed containers in a list, or `superEncoder`; it throws. `nestedUnkeyedContainer(forKey:)` no longer drops its contents.
 - Dates outside the 15-digit range throw when encoded.
