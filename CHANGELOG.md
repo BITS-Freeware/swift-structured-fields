@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The encoder no longer calls `fatalError` for nested keyed containers, nested unkeyed containers in a list, or `superEncoder`; it throws. `nestedUnkeyedContainer(forKey:)` no longer drops its contents.
 - Dates outside the 15-digit range throw when encoded.
 - `StructuredFieldHeader(combining:)` now combines repeated Dictionary lines (RFC 9651 section 4.2).
+- The typed `StructuredFieldHeader(_:as:)` and `StructuredFieldHeader(combining:as:)` follow RFC 9651 section 4.2 exactly: an empty value is an empty List or Dictionary (an error for an Item), and empty lines are joined like any other, so `["1", "", "42"]` as a List is an error. The untyped `init(combining:)` still skips empty lines.
 - `StructuredFieldHeader` trims only spaces. Behavior change: a leading or trailing tab or non-breaking space is now rejected where it used to be stripped.
 - README: Swift 5.10 or later, and what the Codable support covers.
 

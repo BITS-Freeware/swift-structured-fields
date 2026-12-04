@@ -25,11 +25,9 @@ public enum StructuredFieldHeader: Equatable, Sendable {
     /// Parse a single raw header value as a known shape.
     ///
     /// Only spaces (not tabs or other whitespace) are ignored at the start
-    /// and end. An empty value throws a `ParseError`.
+    /// and end. As in RFC 9651 §4.2, an empty value is an empty List or
+    /// Dictionary, and an error for an Item.
     public init(_ raw: String, as type: StructuredFieldType) throws {
-        if raw.allSatisfy({ $0 == " " }) {
-            throw ParseError("empty structured field value")
-        }
         switch type {
         case .item: self = .item(try Parser().parseItem(raw))
         case .list: self = .list(try Parser().parseList(raw))
@@ -66,22 +64,21 @@ public enum StructuredFieldHeader: Equatable, Sendable {
 
     /// Combine repeated header lines for one field of a known shape.
     ///
-    /// Per RFC 9651 §4.2 the lines are joined with `, ` and the result is
-    /// parsed as the field's type. Empty lines are ignored. An Item cannot be
-    /// repeated: more than one non-empty line throws.
+    /// Per RFC 9651 §4.2 every line, empty ones included, is joined with
+    /// `, ` and the result is parsed as the field's type. So an empty line
+    /// between two List members is an error, and an Item split over two
+    /// lines parses only if the joined text is one Item (for example a
+    /// String that contains `, `).
     public init(combining lines: [String], as type: StructuredFieldType) throws {
-        let nonEmpty = lines.filter { !$0.allSatisfy { $0 == " " } }
-        if nonEmpty.isEmpty {
-            throw ParseError("no structured field lines to combine")
-        }
-        try self.init(nonEmpty.joined(separator: ", "), as: type)
+        try self.init(lines.joined(separator: ", "), as: type)
     }
 
     /// Combine repeated header lines for one field, guessing its shape.
     ///
     /// The lines are joined with `, ` and parsed as a List, or, if that
     /// fails, as a Dictionary (RFC 9651 §4.2). A single line is parsed as by
-    /// `init(_:)`. Use `init(combining:as:)` when the shape is known.
+    /// `init(_:)`. Unlike RFC 9651 and `init(combining:as:)`, empty lines
+    /// are skipped. Use `init(combining:as:)` when the shape is known.
     ///
     /// - Parameter lines: the raw values of every header line for the field,
     ///   in order. Must contain at least one non-empty line.
