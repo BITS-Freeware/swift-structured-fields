@@ -42,7 +42,7 @@ extension DecimalValue {
 }
 
 extension String {
-    /// Escape `"` and `\` for use inside a quoted String (RFC 9651 §4.1.3).
+    /// Escape `"` and `\` for use inside a quoted String (RFC 9651 §4.1.6).
     func escapedString() -> String {
         var out = ""
         for ch in self {
@@ -55,7 +55,7 @@ extension String {
         return out
     }
 
-    /// Percent-encode for a Display String (RFC 9651 §4.1.8): a
+    /// Percent-encode for a Display String (RFC 9651 §4.1.11): a
     /// `display-string-octet` is any byte in `%x20-7E` except `"` (`%x22`)
     /// and `%` (`%x25`); every other byte is written as a lowercase
     /// `pct-encoded` (`%xx`).
@@ -74,7 +74,7 @@ extension String {
 
 extension Parameters {
     /// The wire form of the parameters: `;key=value` for each entry, or
-    /// `;key` when the value is `true` (RFC 9651 §4.1.1).
+    /// `;key` when the value is `true` (RFC 9651 §4.1.1.2).
     public func serialize() -> String {
         var out = ""
         for p in entries {
@@ -90,7 +90,7 @@ extension Parameters {
 }
 
 extension Item {
-    /// The wire form of this item (RFC 9651 §4.1.1).
+    /// The wire form of this item (RFC 9651 §4.1.3).
     public func serialize() -> String {
         value.serialize() + parameters.serialize()
     }
@@ -117,7 +117,7 @@ extension InnerList {
 }
 
 extension List {
-    /// The wire form of this list (RFC 9651 §4.1.2).
+    /// The wire form of this list (RFC 9651 §4.1.1).
     /// An empty list serialises to the empty string (field omitted).
     public func serialize() -> String {
         members.map { $0.serialize() }.joined(separator: ", ")
@@ -125,7 +125,7 @@ extension List {
 }
 
 extension Dictionary {
-    /// The wire form of this dictionary (RFC 9651 §4.1.3).
+    /// The wire form of this dictionary (RFC 9651 §4.1.2).
     /// An empty dictionary serialises to the empty string (field omitted).
     public func serialize() -> String {
         var parts: [String] = []
@@ -134,7 +134,7 @@ extension Dictionary {
             case .item(let item):
                 if case .boolean(true) = item.value {
                     // A boolean-true value is written as a bare key; its
-                    // parameters follow the key (RFC 9651 §4.1.3).
+                    // parameters follow the key (RFC 9651 §4.1.2).
                     parts.append(e.key + item.parameters.serialize())
                 } else {
                     parts.append(e.key + "=" + item.serialize())

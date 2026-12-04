@@ -1,6 +1,6 @@
 import Foundation
 
-/// A Token bare item (RFC 9651 §3.2.2). A wrapper around `String` that marks
+/// A Token bare item (RFC 9651 §3.3.4). A wrapper around `String` that marks
 /// the value as a Token, so the encoder emits it unquoted and the decoder
 /// reads it as a Token. A plain `String` is always a quoted String, never a
 /// Token.
@@ -24,7 +24,7 @@ public struct Token: Equatable, Hashable, Sendable, Codable, CustomStringConvert
     public var description: String { rawValue }
 }
 
-/// A Display String bare item (RFC 9651 §3.2.6). A wrapper around `String`
+/// A Display String bare item (RFC 9651 §3.3.8). A wrapper around `String`
 /// that marks the value as a Display String, so the encoder emits it
 /// percent-encoded in `%"…"%` and the decoder reads it as a Display String.
 /// A plain `String` is always a quoted String, never a Display String.
