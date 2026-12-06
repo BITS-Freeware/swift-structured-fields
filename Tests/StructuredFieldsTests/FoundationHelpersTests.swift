@@ -93,9 +93,35 @@ final class FoundationHelpersTests: XCTestCase {
         XCTAssertThrowsError(try StructuredFieldHeader(combining: ["", "  "]))
     }
 
-    func testCombineRepeatedNonListThrows() {
-        // A Dictionary cannot be split across multiple lines.
-        XCTAssertThrowsError(try StructuredFieldHeader(combining: ["a=1", "b=2"]))
+    func testCombineRepeatedDictionaryLines() throws {
+        // RFC 9651 section 4.2: lines are joined with "," and parsed as the
+        // field's type, so a Dictionary may repeat.
+        let h = try StructuredFieldHeader(combining: ["a=1", "b=2"])
+        guard case .dictionary(let d) = h else { return XCTFail("expected dictionary") }
+        XCTAssertEqual(d.count, 2)
+        let typed = try StructuredFieldHeader(combining: ["a, b", "c=1"], as: .dictionary)
+        guard case .dictionary(let t) = typed else { return XCTFail("expected dictionary") }
+        XCTAssertEqual(t.count, 3)
+    }
+
+    func testCombineRepeatedItemThrows() {
+        XCTAssertThrowsError(try StructuredFieldHeader(combining: ["1", "2"], as: .item))
+    }
+
+    func testTypedParseDisambiguatesOneKeyDictionary() throws {
+        guard case .item = try StructuredFieldHeader("a") else { return XCTFail("untyped guesses item") }
+        guard case .dictionary(let d) = try StructuredFieldHeader("a", as: .dictionary) else {
+            return XCTFail("expected dictionary")
+        }
+        XCTAssertEqual(d.count, 1)
+    }
+
+    func testOnlySpacesAreTrimmed() throws {
+        XCTAssertNoThrow(try StructuredFieldHeader("  1  "))
+        XCTAssertThrowsError(try StructuredFieldHeader("\t1"))
+        XCTAssertThrowsError(try StructuredFieldHeader("1\t", as: .item))
+        XCTAssertThrowsError(try StructuredFieldHeader("\u{a0}1\u{a0}"))
+        XCTAssertThrowsError(try StructuredFieldHeader("\t"))
     }
 
 #if canImport(ObjectiveC)

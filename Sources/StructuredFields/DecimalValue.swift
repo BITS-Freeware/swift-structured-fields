@@ -35,7 +35,7 @@ public struct DecimalValue: Equatable, Hashable, Sendable, CustomStringConvertib
     /// Creates a decimal from its exact milli-unit value, or `nil` if the
     /// magnitude exceeds the 12-integer-digit / 3-fractional-digit bound.
     public init?(rawMilliUnits: Int) {
-        guard abs(rawMilliUnits) <= DecimalValue.maxMagnitude else { return nil }
+        guard rawMilliUnits.magnitude <= UInt(DecimalValue.maxMagnitude) else { return nil }
         self.rawValue = rawMilliUnits
     }
 

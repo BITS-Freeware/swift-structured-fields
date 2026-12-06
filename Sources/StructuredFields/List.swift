@@ -80,6 +80,12 @@ public struct Dictionary: Equatable, Hashable, Sendable {
         self.entries = result
     }
 
+    /// Creates a dictionary from entries already known to have valid,
+    /// unique keys (used by the parser, which tracks keys itself).
+    init(uncheckedEntries: [DictionaryEntry]) {
+        entries = uncheckedEntries
+    }
+
     /// The number of entries.
     public var count: Int { entries.count }
 

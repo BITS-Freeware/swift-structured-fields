@@ -41,6 +41,12 @@ public struct Parameters: Equatable, Hashable, Sendable {
         self.entries = result
     }
 
+    /// Creates a collection from entries already known to have valid,
+    /// unique keys (used by the parser, which tracks keys itself).
+    init(uncheckedEntries: [Parameter]) {
+        entries = uncheckedEntries
+    }
+
     /// The number of entries.
     public var count: Int { entries.count }
 
