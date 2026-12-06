@@ -53,4 +53,4 @@
 - 2026-12-04: Audit fixes (linear-time parsing, encoder range/rounding/shape
   errors, no `fatalError`, typed headers, space-only trimming, file splits,
   hostile-input tests, 5.10 CI job). See CHANGELOG Unreleased and
-  docs/decisions/0005.
+  docs/decisions/0007.

@@ -1,4 +1,4 @@
-# 0005: Encoder range handling, typed headers, no depth limit
+# 0007: Encoder range handling, typed headers, no depth limit
 
 ## Context
 
