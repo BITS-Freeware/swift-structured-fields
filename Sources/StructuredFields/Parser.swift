@@ -181,6 +181,9 @@ public struct Parser: Sendable {
     /// anywhere but at the end.
     private func decodeBase64(_ text: [UInt8]) -> Data? {
         let digits = text.prefix { $0 != 0x3D }
+        // A single leftover digit holds only 6 bits. Foundation before Swift 6
+        // decodes it anyway, so it is refused here.
+        guard digits.count % 4 != 1 else { return nil }
         let padding = (4 - digits.count % 4) % 4
         let given = text[digits.endIndex...]
         guard given.count <= padding, given.allSatisfy({ $0 == 0x3D }) else { return nil }
