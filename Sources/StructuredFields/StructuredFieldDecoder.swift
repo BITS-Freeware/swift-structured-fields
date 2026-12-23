@@ -5,7 +5,7 @@ import Foundation
 /// The mapping from Swift types to structured field shapes is:
 ///
 /// - `Int` → integer, `Decimal` → decimal, `String` → string, `Bool` →
-///   boolean, `Data` → byte sequence, `Date` → date, `Token` → token,
+///   boolean, `Data` → byte sequence, `Date` → date, `StructuredFieldToken` → token,
 ///   `DisplayString` → display string.
 /// - An array `[T]` → a List (at the top level) or an Inner List (nested).
 /// - A struct → a Dictionary (at the top level) or an Item (when it has a
@@ -18,10 +18,10 @@ public struct StructuredFieldDecoder: Decoder {
     /// A node in the parsed value tree.
     enum Node {
         case bare(BareItem)
-        case item(Item)
-        case list(List)
+        case item(StructuredFieldItem)
+        case list(StructuredFieldList)
         case innerList(InnerList)
-        case dictionary(Dictionary)
+        case dictionary(StructuredFieldDictionary)
     }
 
     let node: Node
@@ -29,17 +29,17 @@ public struct StructuredFieldDecoder: Decoder {
     public var userInfo: [CodingUserInfoKey: Any] = [:]
 
     /// Creates a decoder for a parsed Item (header_type "item").
-    public init(item: Item, codingPath: [CodingKey] = []) {
+    public init(item: StructuredFieldItem, codingPath: [CodingKey] = []) {
         self.init(node: .item(item), codingPath: codingPath)
     }
 
     /// Creates a decoder for a parsed List (header_type "list").
-    public init(list: List, codingPath: [CodingKey] = []) {
+    public init(list: StructuredFieldList, codingPath: [CodingKey] = []) {
         self.init(node: .list(list), codingPath: codingPath)
     }
 
     /// Creates a decoder for a parsed Dictionary (header_type "dictionary").
-    public init(dictionary: Dictionary, codingPath: [CodingKey] = []) {
+    public init(dictionary: StructuredFieldDictionary, codingPath: [CodingKey] = []) {
         self.init(node: .dictionary(dictionary), codingPath: codingPath)
     }
 
@@ -58,7 +58,7 @@ public struct StructuredFieldDecoder: Decoder {
     }
 
     /// Decodes a value of any supported type. Unlike `T(from: decoder)`, this
-    /// also works for `Date`, `Decimal`, `Data`, `Token`, and `DisplayString`,
+    /// also works for `Date`, `Decimal`, `Data`, `StructuredFieldToken`, and `DisplayString`,
     /// whose own way to decode is made for other formats.
     public func decode<T: Decodable>(_ type: T.Type) throws -> T {
         if BareValue.isBareType(type) { return try BareValue.decode(bare(), as: type, path: pathString) }
@@ -131,7 +131,7 @@ public struct StructuredFieldDecoder: Decoder {
 }
 
 extension StructuredFieldDecoder.Node {
-    init(_ member: Member) {
+    init(_ member: StructuredFieldMember) {
         switch member {
         case .item(let item): self = .item(item)
         case .innerList(let list): self = .innerList(list)

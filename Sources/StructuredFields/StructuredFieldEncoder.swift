@@ -6,7 +6,7 @@ import Foundation
 /// The mapping mirrors `StructuredFieldDecoder`:
 ///
 /// - `Int` → integer, `Decimal` → decimal, `String` → string, `Bool` →
-///   boolean, `Data` → byte sequence, `Date` → date, `Token` → token,
+///   boolean, `Data` → byte sequence, `Date` → date, `StructuredFieldToken` → token,
 ///   `DisplayString` → display string.
 /// - An array `[T]` → a List (at the top level) or an Inner List (nested).
 /// - A struct → a Dictionary (at the top level) or an Item (when it has a
@@ -17,10 +17,10 @@ public struct StructuredFieldEncoder: Encoder {
     /// A node in the value tree being built.
     public enum Node: Sendable {
         case bare(BareItem)
-        case item(Item)
-        case list(List)
+        case item(StructuredFieldItem)
+        case list(StructuredFieldList)
         case innerList(InnerList)
-        case dictionary(Dictionary)
+        case dictionary(StructuredFieldDictionary)
     }
 
     public let codingPath: [CodingKey]
@@ -37,13 +37,13 @@ public struct StructuredFieldEncoder: Encoder {
 
     /// Encodes a `Codable` value and returns the top-level node.
     ///
-    /// A top-level array is a `List`; a nested array is an `InnerList`. This
-    /// mirrors the decoder, which is built from a parsed `Item`, `List`, or
-    /// `Dictionary`.
+    /// A top-level array is a `StructuredFieldList`; a nested array is an `InnerList`. This
+    /// mirrors the decoder, which is built from a parsed `StructuredFieldItem`, `StructuredFieldList`, or
+    /// `StructuredFieldDictionary`.
     public func encode<T: Encodable>(_ value: T) throws -> Node {
         let node = try sibling().node(for: value)
         if case .innerList(let inner) = node {
-            return .list(List(members: inner.items.map { Member(item: $0) }))
+            return .list(StructuredFieldList(members: inner.items.map { StructuredFieldMember(item: $0) }))
         }
         return node
     }
@@ -107,7 +107,7 @@ extension StructuredFieldEncoder {
     /// directly to bare items.
     func node<T: Encodable>(for value: T) throws -> Node {
         switch value {
-        case let token as Token:
+        case let token as StructuredFieldToken:
             guard let bare = BareItem(token: token.rawValue) else {
                 throw FieldCodingError("invalid token \(token.rawValue) at \(pathString)")
             }

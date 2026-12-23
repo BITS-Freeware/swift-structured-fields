@@ -7,7 +7,7 @@ private typealias Text = Swift.String
 /// Rules of RFC 9651 that the conformance data does not test, and what
 /// Swift asks of an encoder and a decoder.
 final class ReviewTests: XCTestCase {
-    private let parser = Parser()
+    private let parser = StructuredFieldParser()
 
     // MARK: - Parsing
 
@@ -40,17 +40,17 @@ final class ReviewTests: XCTestCase {
         let bad: [BareItem] = [.integer(1_000_000_000_000_000), .date(-1_000_000_000_000_000), .integer(.min), .string("é"),
                                .string("a\r\nSet-Cookie: b"), .token(""), .token("a b"), .token("1")]
         for value in bad {
-            let item = Item(value: value)
-            let parameters = Parameters().replacingValue(value, forKey: "a")
+            let item = StructuredFieldItem(value: value)
+            let parameters = StructuredFieldParameters().replacingValue(value, forKey: "a")
             XCTAssertThrowsError(try value.serializeChecked())
             XCTAssertThrowsError(try item.serializeChecked())
-            XCTAssertThrowsError(try Item(value: .integer(1), parameters: parameters).serializeChecked())
+            XCTAssertThrowsError(try StructuredFieldItem(value: .integer(1), parameters: parameters).serializeChecked())
             XCTAssertThrowsError(try InnerList(items: [item]).serializeChecked())
-            XCTAssertThrowsError(try List(members: [.item(item)]).serializeChecked())
-            XCTAssertThrowsError(try StructuredFieldHeader.dictionary(Dictionary().replacingValue(.item(item), forKey: "a")).serializeChecked())
+            XCTAssertThrowsError(try StructuredFieldList(members: [.item(item)]).serializeChecked())
+            XCTAssertThrowsError(try StructuredFieldHeader.dictionary(StructuredFieldDictionary().replacingValue(.item(item), forKey: "a")).serializeChecked())
         }
-        XCTAssertThrowsError(try Parameters().replacingValue(.integer(1), forKey: "A").serializeChecked())
-        XCTAssertThrowsError(try Dictionary().replacingValue(.item(Item(value: .integer(1))), forKey: "").serializeChecked())
+        XCTAssertThrowsError(try StructuredFieldParameters().replacingValue(.integer(1), forKey: "A").serializeChecked())
+        XCTAssertThrowsError(try StructuredFieldDictionary().replacingValue(.item(StructuredFieldItem(value: .integer(1))), forKey: "").serializeChecked())
         XCTAssertEqual(try StructuredFieldHeader("a=1, b;c", as: .dictionary).serializeChecked(), "a=1, b;c")
     }
 
@@ -58,9 +58,9 @@ final class ReviewTests: XCTestCase {
     func testNoValueEndsAHeaderLine() {
         let text = "a\r\nb: \"c\\\"\u{301}\u{7F}"
         XCTAssertEqual(BareItem.string(text).serialize(), "\"ab: \\\"c\\\\\\\"\u{301}\"")
-        let parameters = Parameters().replacingValue(.token("x\ny"), forKey: "k\r")
-        XCTAssertEqual(Item(value: .integer(1), parameters: parameters).serialize(), "1;k=xy")
-        XCTAssertEqual(Dictionary().replacingValue(.item(Item(value: .boolean(true))), forKey: "a\n").serialize(), "a")
+        let parameters = StructuredFieldParameters().replacingValue(.token("x\ny"), forKey: "k\r")
+        XCTAssertEqual(StructuredFieldItem(value: .integer(1), parameters: parameters).serialize(), "1;k=xy")
+        XCTAssertEqual(StructuredFieldDictionary().replacingValue(.item(StructuredFieldItem(value: .boolean(true))), forKey: "a\n").serialize(), "a")
         XCTAssertEqual(BareItem.displayString("é\n").serialize(), "%\"%c3%a9%0a\"")
     }
 
@@ -69,12 +69,12 @@ final class ReviewTests: XCTestCase {
     func testValuesAtTheTopLevel() throws {
         let date = Date(timeIntervalSince1970: 1_659_578_233)
         XCTAssertEqual(try StructuredFieldEncoder().encode(date).serialize(), "@1659578233")
-        XCTAssertEqual(try StructuredFieldEncoder().encode(Token(unchecked: "a")).serialize(), "a")
+        XCTAssertEqual(try StructuredFieldEncoder().encode(StructuredFieldToken(unchecked: "a")).serialize(), "a")
         XCTAssertEqual(try StructuredFieldEncoder().encode(DisplayString(rawValue: "é")).serialize(), "%\"%c3%a9\"")
         XCTAssertEqual(try StructuredFieldEncoder().encode(Data([1])).serialize(), ":AQ==:")
         XCTAssertEqual(try StructuredFieldEncoder().encode(Decimal(1)).serialize(), "1.0")
         XCTAssertEqual(try StructuredFieldDecoder(item: parser.parseItem("@1659578233")).decode(Date.self), date)
-        XCTAssertEqual(try StructuredFieldDecoder(item: parser.parseItem("a;b")).decode(Token.self).rawValue, "a")
+        XCTAssertEqual(try StructuredFieldDecoder(item: parser.parseItem("a;b")).decode(StructuredFieldToken.self).rawValue, "a")
         XCTAssertEqual(try StructuredFieldDecoder(header: StructuredFieldHeader("1, 2")).decode([Int].self), [1, 2])
         XCTAssertEqual(try StructuredFieldDecoder(item: parser.parseItem("5")).decode(Decimal.self), 5)
     }
@@ -117,10 +117,10 @@ final class ReviewTests: XCTestCase {
             try container.encode(content)
         }
     }
-    private struct Parametrized: Codable, Equatable { var value: Token, q: Decimal? }
+    private struct Parametrized: Codable, Equatable { var value: StructuredFieldToken, q: Decimal? }
 
     func testWrappersKeepParametersAndLists() throws {
-        let item = Wrapped(Parametrized(value: Token(unchecked: "a"), q: 1))
+        let item = Wrapped(Parametrized(value: StructuredFieldToken(unchecked: "a"), q: 1))
         XCTAssertEqual(try StructuredFieldEncoder().encode(item).serialize(), "a;q=1.0")
         XCTAssertEqual(try StructuredFieldDecoder(item: parser.parseItem("a;q=1.0")).decode(Wrapped<Parametrized>.self), item)
         let list = ["k": Wrapped([1, 2])]
@@ -141,7 +141,7 @@ final class ReviewTests: XCTestCase {
             sizes = []
             while !numbers.isAtEnd { sizes.append(try numbers.decode(Int.self)) }
             let nested = try container.nestedContainer(keyedBy: Keys.self)
-            detail = Parametrized(value: try nested.decode(Token.self, forKey: .value), q: try nested.decodeIfPresent(Decimal.self, forKey: .q))
+            detail = Parametrized(value: try nested.decode(StructuredFieldToken.self, forKey: .value), q: try nested.decodeIfPresent(Decimal.self, forKey: .q))
         }
         func encode(to encoder: Encoder) throws {
             var container = encoder.unkeyedContainer()
@@ -155,7 +155,7 @@ final class ReviewTests: XCTestCase {
     }
 
     func testNestedContainersInALists() throws {
-        let row = Row(name: "x", sizes: [1, 2], detail: Parametrized(value: Token(unchecked: "a"), q: 1))
+        let row = Row(name: "x", sizes: [1, 2], detail: Parametrized(value: StructuredFieldToken(unchecked: "a"), q: 1))
         XCTAssertEqual(try StructuredFieldEncoder().encode(row).serialize(), "\"x\", (1 2), a;q=1.0")
         XCTAssertEqual(try StructuredFieldDecoder(list: parser.parseList("\"x\", (1 2), a;q=1.0")).decode(Row.self), row)
     }

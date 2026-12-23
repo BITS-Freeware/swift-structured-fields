@@ -186,7 +186,7 @@ final class BareItemTests: XCTestCase {
 
 final class ParametersTests: XCTestCase {
     func testOrderedUniqueKeys() {
-        let p = Parameters(entries: [
+        let p = StructuredFieldParameters(entries: [
             (key: "a", value: .integer(1)),
             (key: "b", value: .boolean(true)),
         ])
@@ -196,7 +196,7 @@ final class ParametersTests: XCTestCase {
     }
 
     func testDuplicateKeyRejected() {
-        let p = Parameters(entries: [
+        let p = StructuredFieldParameters(entries: [
             (key: "a", value: .integer(1)),
             (key: "a", value: .integer(2)),
         ])
@@ -204,12 +204,12 @@ final class ParametersTests: XCTestCase {
     }
 
     func testInvalidKeyRejected() {
-        let p = Parameters(entries: [(key: "a b", value: .integer(1))])
+        let p = StructuredFieldParameters(entries: [(key: "a b", value: .integer(1))])
         XCTAssertNil(p)
     }
 
     func testReplacingValueLastWins() {
-        var p = Parameters()
+        var p = StructuredFieldParameters()
         p = p.replacingValue(.integer(1), forKey: "a")
         p = p.replacingValue(.integer(2), forKey: "a")
         XCTAssertEqual(p.count, 1)
@@ -217,7 +217,7 @@ final class ParametersTests: XCTestCase {
     }
 
     func testEmpty() {
-        let p = Parameters()
+        let p = StructuredFieldParameters()
         XCTAssertTrue(p.isEmpty)
         XCTAssertEqual(p.count, 0)
     }
@@ -225,14 +225,14 @@ final class ParametersTests: XCTestCase {
 
 final class ItemTests: XCTestCase {
     func testItemWithNoParams() {
-        let i = Item(value: .integer(1))
+        let i = StructuredFieldItem(value: .integer(1))
         XCTAssertEqual(i.value, .integer(1))
         XCTAssertTrue(i.parameters.isEmpty)
     }
 
     func testItemWithParams() {
-        let p = Parameters(entries: [(key: "a", value: .integer(1))])!
-        let i = Item(value: .string("x"), parameters: p)
+        let p = StructuredFieldParameters(entries: [(key: "a", value: .integer(1))])!
+        let i = StructuredFieldItem(value: .string("x"), parameters: p)
         XCTAssertEqual(i.value, .string("x"))
         XCTAssertEqual(i.parameters.value(forKey: "a"), .integer(1))
     }
@@ -240,7 +240,7 @@ final class ItemTests: XCTestCase {
 
 final class InnerListTests: XCTestCase {
     func testInnerList() {
-        let il = InnerList(items: [Item(value: .integer(1)), Item(value: .integer(2))])
+        let il = InnerList(items: [StructuredFieldItem(value: .integer(1)), StructuredFieldItem(value: .integer(2))])
         XCTAssertEqual(il.count, 2)
         XCTAssertFalse(il.isEmpty)
     }
@@ -254,53 +254,53 @@ final class InnerListTests: XCTestCase {
 
 final class ListTests: XCTestCase {
     func testList() {
-        let l = List(members: [
-            .item(Item(value: .integer(1))),
-            .innerList(InnerList(items: [Item(value: .integer(2))])),
+        let l = StructuredFieldList(members: [
+            .item(StructuredFieldItem(value: .integer(1))),
+            .innerList(InnerList(items: [StructuredFieldItem(value: .integer(2))])),
         ])
         XCTAssertEqual(l.count, 2)
         XCTAssertFalse(l.isEmpty)
     }
 
     func testEmptyList() {
-        let l = List(members: [])
+        let l = StructuredFieldList(members: [])
         XCTAssertTrue(l.isEmpty)
     }
 }
 
 final class DictionaryTests: XCTestCase {
     func testOrderedUniqueKeys() {
-        let d = Dictionary(entries: [
-            (key: "a", value: .item(Item(value: .integer(1)))),
-            (key: "b", value: .item(Item(value: .boolean(true)))),
+        let d = StructuredFieldDictionary(entries: [
+            (key: "a", value: .item(StructuredFieldItem(value: .integer(1)))),
+            (key: "b", value: .item(StructuredFieldItem(value: .boolean(true)))),
         ])
         XCTAssertEqual(d?.count, 2)
-        XCTAssertEqual(d?.value(forKey: "a"), .item(Item(value: .integer(1))))
+        XCTAssertEqual(d?.value(forKey: "a"), .item(StructuredFieldItem(value: .integer(1))))
     }
 
     func testDuplicateKeyRejected() {
-        let d = Dictionary(entries: [
-            (key: "a", value: .item(Item(value: .integer(1)))),
-            (key: "a", value: .item(Item(value: .integer(2)))),
+        let d = StructuredFieldDictionary(entries: [
+            (key: "a", value: .item(StructuredFieldItem(value: .integer(1)))),
+            (key: "a", value: .item(StructuredFieldItem(value: .integer(2)))),
         ])
         XCTAssertNil(d)
     }
 
     func testInvalidKeyRejected() {
-        let d = Dictionary(entries: [(key: "a b", value: .item(Item(value: .integer(1))))])
+        let d = StructuredFieldDictionary(entries: [(key: "a b", value: .item(StructuredFieldItem(value: .integer(1))))])
         XCTAssertNil(d)
     }
 
     func testReplacingValueLastWins() {
-        var d = Dictionary()
-        d = d.replacingValue(.item(Item(value: .integer(1))), forKey: "a")
-        d = d.replacingValue(.item(Item(value: .integer(2))), forKey: "a")
+        var d = StructuredFieldDictionary()
+        d = d.replacingValue(.item(StructuredFieldItem(value: .integer(1))), forKey: "a")
+        d = d.replacingValue(.item(StructuredFieldItem(value: .integer(2))), forKey: "a")
         XCTAssertEqual(d.count, 1)
-        XCTAssertEqual(d.value(forKey: "a"), .item(Item(value: .integer(2))))
+        XCTAssertEqual(d.value(forKey: "a"), .item(StructuredFieldItem(value: .integer(2))))
     }
 
     func testEmpty() {
-        let d = Dictionary()
+        let d = StructuredFieldDictionary()
         XCTAssertTrue(d.isEmpty)
     }
 }

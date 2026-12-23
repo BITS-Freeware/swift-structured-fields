@@ -6,7 +6,7 @@ final class FuzzTests: XCTestCase {
     /// For each, `parse(serialize(value)) == value`.
     func testRoundTripOfSeededRandomStructures() throws {
         var gen = FuzzGenerator(seed: 0x5EED)
-        let parser = Parser()
+        let parser = StructuredFieldParser()
         for i in 0..<1_000 {
             // Cycle through the top-level shapes so every shape is covered.
             switch i % 3 {
@@ -31,10 +31,10 @@ final class FuzzTests: XCTestCase {
 
     /// M5 byte-string check: 10,000 seeded random byte strings fed to the
     /// parser. It must never crash, and every failure must be a thrown
-    /// `ParseError` (never a trap, never a wrong value).
+    /// `StructuredFieldParseError` (never a trap, never a wrong value).
     func testRandomByteStringsNeverCrashAndFailWithThrownErrors() throws {
         var gen = FuzzGenerator(seed: 0xBEEF)
-        let parser = Parser()
+        let parser = StructuredFieldParser()
         var parsed = 0
         var failed = 0
         for _ in 0..<10_000 {
@@ -52,7 +52,7 @@ final class FuzzTests: XCTestCase {
                 // Whatever parses must serialize and re-parse to the same value.
                 XCTAssertEqual(try parser.parseItem(value.serialize()), value, "item round trip of random input failed: \(input.debugDescription)")
                 parsed += 1
-            } catch let e as ParseError {
+            } catch let e as StructuredFieldParseError {
                 _ = e.message
                 failed += 1
             }
@@ -61,7 +61,7 @@ final class FuzzTests: XCTestCase {
                 // Whatever parses must serialize and re-parse to the same value.
                 XCTAssertEqual(try parser.parseList(value.serialize()), value, "list round trip of random input failed: \(input.debugDescription)")
                 parsed += 1
-            } catch let e as ParseError {
+            } catch let e as StructuredFieldParseError {
                 _ = e.message
                 failed += 1
             }
@@ -70,7 +70,7 @@ final class FuzzTests: XCTestCase {
                 // Whatever parses must serialize and re-parse to the same value.
                 XCTAssertEqual(try parser.parseDictionary(value.serialize()), value, "dictionary round trip of random input failed: \(input.debugDescription)")
                 parsed += 1
-            } catch let e as ParseError {
+            } catch let e as StructuredFieldParseError {
                 _ = e.message
                 failed += 1
             }

@@ -7,7 +7,7 @@ enum BareValue {
     /// a single bare item but whose own `Decodable` conformance expects some
     /// other shape (for example `Date` reads a `Double`).
     static func isBareType<T>(_ type: T.Type) -> Bool {
-        type == Token.self || type == DisplayString.self || type == Decimal.self
+        type == StructuredFieldToken.self || type == DisplayString.self || type == Decimal.self
             || type == Date.self || type == Data.self
     }
 
@@ -55,8 +55,8 @@ enum BareValue {
             }
             return decimal as! T
         }
-        if type == Token.self, case .token(let t) = bare {
-            return Token(unchecked: t) as! T
+        if type == StructuredFieldToken.self, case .token(let t) = bare {
+            return StructuredFieldToken(unchecked: t) as! T
         }
         if type == DisplayString.self, case .displayString(let s) = bare {
             return DisplayString(rawValue: s) as! T

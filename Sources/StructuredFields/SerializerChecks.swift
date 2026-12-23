@@ -1,7 +1,7 @@
 import Foundation
 
 /// Thrown by `serializeChecked()` for a value that has no wire form.
-public struct SerializationError: Error, Equatable, Sendable {
+public struct StructuredFieldSerializationError: Error, Equatable, Sendable {
     public let message: String
     public init(_ message: String) { self.message = message }
 }
@@ -13,13 +13,13 @@ extension BareItem {
     func check() throws {
         switch self {
         case .integer(let number) where BareItem(integer: number) == nil:
-            throw SerializationError("integer \(number) has more than 15 digits")
+            throw StructuredFieldSerializationError("integer \(number) has more than 15 digits")
         case .date(let seconds) where BareItem(integer: seconds) == nil:
-            throw SerializationError("date \(seconds) has more than 15 digits")
+            throw StructuredFieldSerializationError("date \(seconds) has more than 15 digits")
         case .string(let text) where !BareItem.isPrintableASCII(text):
-            throw SerializationError("a String holds a character that is not printable ASCII")
+            throw StructuredFieldSerializationError("a String holds a character that is not printable ASCII")
         case .token(let text) where !BareItem.isToken(text):
-            throw SerializationError("a Token is empty or holds a character that it cannot")
+            throw StructuredFieldSerializationError("a Token is empty or holds a character that it cannot")
         default: return
         }
     }
@@ -32,10 +32,10 @@ extension BareItem {
 }
 
 private func checkKey(_ key: String) throws {
-    guard BareItem.isValidKey(key) else { throw SerializationError("a key is empty or holds a character that it cannot") }
+    guard BareItem.isValidKey(key) else { throw StructuredFieldSerializationError("a key is empty or holds a character that it cannot") }
 }
 
-extension Parameters {
+extension StructuredFieldParameters {
     func check() throws {
         for entry in entries {
             try checkKey(entry.key)
@@ -50,7 +50,7 @@ extension Parameters {
     }
 }
 
-extension Item {
+extension StructuredFieldItem {
     func check() throws {
         try value.check()
         try parameters.check()
@@ -76,7 +76,7 @@ extension InnerList {
     }
 }
 
-extension Member {
+extension StructuredFieldMember {
     func check() throws {
         switch self {
         case .item(let item): try item.check()
@@ -91,7 +91,7 @@ extension Member {
     }
 }
 
-extension List {
+extension StructuredFieldList {
     func check() throws { try members.forEach { try $0.check() } }
 
     /// The wire form of this List, or an error if it has none.
@@ -101,7 +101,7 @@ extension List {
     }
 }
 
-extension Dictionary {
+extension StructuredFieldDictionary {
     func check() throws {
         for entry in entries {
             try checkKey(entry.key)

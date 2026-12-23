@@ -79,7 +79,7 @@ extension String {
     }
 }
 
-extension Parameters {
+extension StructuredFieldParameters {
     /// The wire form of the parameters: `;key=value` for each entry, or
     /// `;key` when the value is `true` (RFC 9651 §4.1.1.2).
     public func serialize() -> String {
@@ -96,14 +96,14 @@ extension Parameters {
     }
 }
 
-extension Item {
+extension StructuredFieldItem {
     /// The wire form of this item (RFC 9651 §4.1.3).
     public func serialize() -> String {
         value.serialize() + parameters.serialize()
     }
 }
 
-extension Member {
+extension StructuredFieldMember {
     /// The wire form of this list/dictionary member.
     public func serialize() -> String {
         switch self {
@@ -123,7 +123,7 @@ extension InnerList {
     }
 }
 
-extension List {
+extension StructuredFieldList {
     /// The wire form of this list (RFC 9651 §4.1.1).
     /// An empty list serializes to the empty string (field omitted).
     public func serialize() -> String {
@@ -131,7 +131,7 @@ extension List {
     }
 }
 
-extension Dictionary {
+extension StructuredFieldDictionary {
     /// The wire form of this dictionary (RFC 9651 §4.1.2).
     /// An empty dictionary serializes to the empty string (field omitted).
     public func serialize() -> String {

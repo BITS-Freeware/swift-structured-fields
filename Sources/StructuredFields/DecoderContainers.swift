@@ -34,14 +34,14 @@ struct DecoderKeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
     var codingPath: [CodingKey] { decoder.codingPath }
     var allKeys: [Key] { names.compactMap(Key.init(stringValue:)) }
 
-    init(dictionary: Dictionary, decoder: StructuredFieldDecoder) {
+    init(dictionary: StructuredFieldDictionary, decoder: StructuredFieldDecoder) {
         self.decoder = decoder
         entryName = "key"
         names = dictionary.entries.map(\.key)
         nodes = .init(dictionary.entries.map { ($0.key, .init($0.value)) }, uniquingKeysWith: { _, last in last })
     }
 
-    init(item: Item, decoder: StructuredFieldDecoder) {
+    init(item: StructuredFieldItem, decoder: StructuredFieldDecoder) {
         self.decoder = decoder
         entryName = "parameter"
         // The value of the Item hides a parameter with the name `value`.

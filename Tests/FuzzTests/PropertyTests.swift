@@ -80,35 +80,35 @@ struct EdgeGenerator {
         }
     }
 
-    mutating func parameters() -> Parameters {
+    mutating func parameters() -> StructuredFieldParameters {
         var seen = Set<String>()
         var entries: [(key: String, value: BareItem)] = []
         for _ in 0..<rng.below(4) {
             let k = key()
             if seen.insert(k).inserted { entries.append((k, bare())) }
         }
-        return Parameters(entries: entries)!
+        return StructuredFieldParameters(entries: entries)!
     }
 
-    mutating func item() -> Item { Item(value: bare(), parameters: parameters()) }
+    mutating func item() -> StructuredFieldItem { StructuredFieldItem(value: bare(), parameters: parameters()) }
 
-    mutating func member() -> Member {
+    mutating func member() -> StructuredFieldMember {
         if rng.below(3) == 0 {
             return .innerList(InnerList(items: (0..<rng.below(4)).map { _ in item() }, parameters: parameters()))
         }
         return .item(item())
     }
 
-    mutating func list() -> List { List(members: (0..<rng.below(5)).map { _ in member() }) }
+    mutating func list() -> StructuredFieldList { StructuredFieldList(members: (0..<rng.below(5)).map { _ in member() }) }
 
-    mutating func dictionary() -> Dictionary {
+    mutating func dictionary() -> StructuredFieldDictionary {
         var seen = Set<String>()
-        var entries: [(key: String, value: Member)] = []
+        var entries: [(key: String, value: StructuredFieldMember)] = []
         for _ in 0..<rng.below(5) {
             let k = key()
             if seen.insert(k).inserted { entries.append((k, member())) }
         }
-        return Dictionary(entries: entries)!
+        return StructuredFieldDictionary(entries: entries)!
     }
 
     /// Optional whitespace where RFC 9651 allows it around a comma.
@@ -128,7 +128,7 @@ final class PropertyTests: XCTestCase {
     /// value. Seeded and deterministic; about 3,000 values.
     func testRoundTripsOfEdgeBiasedValues() throws {
         var gen = EdgeGenerator(rng: XorShift(seed: 0x5F_9651))
-        let p = Parser()
+        let p = StructuredFieldParser()
         for i in 0..<1_000 {
             let item = gen.item()
             let iw = item.serialize()
@@ -158,7 +158,7 @@ final class PropertyTests: XCTestCase {
     /// first value past each edge is refused on the wire, and the 12.3
     /// digit decimal limit holds.
     func testNumberRangeEdges() throws {
-        let p = Parser()
+        let p = StructuredFieldParser()
         for text in ["999999999999999", "-999999999999999", "000000000000001", "999999999999.999", "-999999999999.999", "0.000", "-0", "-0.0"] {
             let item = try p.parseItem(text)
             XCTAssertEqual(try p.parseItem(item.serialize()), item, text)
@@ -193,12 +193,12 @@ final class PropertyTests: XCTestCase {
                 latest[k] = v
                 parts.append("\(k)=\(v)")
             }
-            let d = try Parser().parseDictionary(parts.joined(separator: ", "))
+            let d = try StructuredFieldParser().parseDictionary(parts.joined(separator: ", "))
             XCTAssertEqual(d.entries.map(\.key), order)
             for k in order {
-                XCTAssertEqual(d.value(forKey: k), .item(Item(value: .integer(latest[k]!))))
+                XCTAssertEqual(d.value(forKey: k), .item(StructuredFieldItem(value: .integer(latest[k]!))))
             }
-            let item = try Parser().parseItem("x;" + parts.joined(separator: ";"))
+            let item = try StructuredFieldParser().parseItem("x;" + parts.joined(separator: ";"))
             XCTAssertEqual(item.parameters.entries.map(\.key), order)
         }
     }
@@ -214,7 +214,7 @@ final class CodablePropertyTests: XCTestCase {
         let xs: [Int]
         let when: Date
         let blob: Data
-        let tok: Token
+        let tok: StructuredFieldToken
         let x: Double
     }
 
@@ -229,11 +229,11 @@ final class CodablePropertyTests: XCTestCase {
                 xs: (0..<gen.rng.below(4)).map { _ in gen.number() },
                 when: Date(timeIntervalSince1970: TimeInterval(gen.rng.range(-4_000_000_000...4_000_000_000))),
                 blob: Data((0..<gen.rng.below(6)).map { _ in UInt8(truncatingIfNeeded: gen.rng.next()) }),
-                tok: Token(rawValue: gen.token())!,
+                tok: StructuredFieldToken(rawValue: gen.token())!,
                 x: x
             )
             let wire = try StructuredFieldEncoder().encode(r).serialize()
-            let back = try Record(from: StructuredFieldDecoder(dictionary: Parser().parseDictionary(wire)))
+            let back = try Record(from: StructuredFieldDecoder(dictionary: StructuredFieldParser().parseDictionary(wire)))
             XCTAssertEqual(back, r, "record #\(i) \(wire)")
         }
     }

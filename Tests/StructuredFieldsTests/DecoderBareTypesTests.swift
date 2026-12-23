@@ -6,7 +6,7 @@ import StructuredFields
 /// through a single-value container.
 final class DecoderBareTypesTests: XCTestCase {
     struct Members: Codable, Equatable {
-        let tok: Token
+        let tok: StructuredFieldToken
         let ds: DisplayString
         let dec: Decimal
         let when: Date
@@ -15,9 +15,9 @@ final class DecoderBareTypesTests: XCTestCase {
 
     func testBareTypesDecodeFromDictionaryMembers() throws {
         let wire = #"tok=foo, ds=%"caf%c3%a9", dec=1.5, when=@1700000000, blob=:AQI=:"#
-        let m = try Members(from: StructuredFieldDecoder(dictionary: Parser().parseDictionary(wire)))
+        let m = try Members(from: StructuredFieldDecoder(dictionary: StructuredFieldParser().parseDictionary(wire)))
         XCTAssertEqual(m, Members(
-            tok: Token(rawValue: "foo")!,
+            tok: StructuredFieldToken(rawValue: "foo")!,
             ds: DisplayString(rawValue: "café"),
             dec: Decimal(string: "1.5")!,
             when: Date(timeIntervalSince1970: 1_700_000_000),
@@ -40,10 +40,10 @@ final class DecoderBareTypesTests: XCTestCase {
     }
 
     func testBareTypesDecodeThroughSingleValueContainer() throws {
-        let item = try Parser().parseItem("@42")
+        let item = try StructuredFieldParser().parseItem("@42")
         XCTAssertEqual(try Wrapped(from: StructuredFieldDecoder(item: item)), Wrapped(date: Date(timeIntervalSince1970: 42)))
         struct Holder: Codable, Equatable { let w: Wrapped }
-        let h = try Holder(from: StructuredFieldDecoder(dictionary: Parser().parseDictionary("w=@7")))
+        let h = try Holder(from: StructuredFieldDecoder(dictionary: StructuredFieldParser().parseDictionary("w=@7")))
         XCTAssertEqual(h.w.date, Date(timeIntervalSince1970: 7))
     }
 }

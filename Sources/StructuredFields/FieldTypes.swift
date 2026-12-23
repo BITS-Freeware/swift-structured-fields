@@ -4,7 +4,7 @@ import Foundation
 /// the value as a Token, so the encoder emits it unquoted and the decoder
 /// reads it as a Token. A plain `String` is always a quoted String, never a
 /// Token.
-public struct Token: Equatable, Hashable, Sendable, Codable, CustomStringConvertible {
+public struct StructuredFieldToken: Equatable, Hashable, Sendable, Codable, CustomStringConvertible {
     /// The token text. Must be non-empty and start with ALPHA or `*`.
     public let rawValue: String
 

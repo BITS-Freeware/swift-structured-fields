@@ -2,12 +2,12 @@ import Foundation
 
 /// A member of a List, or the value of a Dictionary member: either an Item or
 /// an InnerList.
-public enum Member: Equatable, Hashable, Sendable {
-    case item(Item)
+public enum StructuredFieldMember: Equatable, Hashable, Sendable {
+    case item(StructuredFieldItem)
     case innerList(InnerList)
 
     /// Creates a member from an item.
-    public init(item: Item) {
+    public init(item: StructuredFieldItem) {
         self = .item(item)
     }
 
@@ -18,12 +18,12 @@ public enum Member: Equatable, Hashable, Sendable {
 }
 
 /// A List: an ordered sequence of members.
-public struct List: Equatable, Hashable, Sendable {
+public struct StructuredFieldList: Equatable, Hashable, Sendable {
     /// The members, in order.
-    public let members: [Member]
+    public let members: [StructuredFieldMember]
 
     /// Creates a list from members.
-    public init(members: [Member]) {
+    public init(members: [StructuredFieldMember]) {
         self.members = members
     }
 
@@ -40,14 +40,14 @@ public struct List: Equatable, Hashable, Sendable {
 }
 
 /// One dictionary entry: a key and a member value.
-public struct DictionaryEntry: Equatable, Hashable, Sendable {
+public struct StructuredFieldDictionaryEntry: Equatable, Hashable, Sendable {
     /// The key (a valid key).
     public let key: String
     /// The value.
-    public let value: Member
+    public let value: StructuredFieldMember
 
     /// Creates a dictionary entry.
-    public init(key: String, value: Member) {
+    public init(key: String, value: StructuredFieldMember) {
         self.key = key
         self.value = value
     }
@@ -58,9 +58,9 @@ public struct DictionaryEntry: Equatable, Hashable, Sendable {
 /// Keys are unique and validated as keys. On parse, when a key repeats the
 /// last value wins; this type enforces uniqueness, so the parser replaces the
 /// earlier entry.
-public struct Dictionary: Equatable, Hashable, Sendable {
+public struct StructuredFieldDictionary: Equatable, Hashable, Sendable {
     /// The entries in order.
-    public private(set) var entries: [DictionaryEntry]
+    public private(set) var entries: [StructuredFieldDictionaryEntry]
 
     /// Creates an empty dictionary.
     public init() {
@@ -69,20 +69,20 @@ public struct Dictionary: Equatable, Hashable, Sendable {
 
     /// Creates a dictionary from ordered key/value pairs, or `nil` if any key
     /// is invalid or any key repeats.
-    public init?(entries: [(key: String, value: Member)]) {
+    public init?(entries: [(key: String, value: StructuredFieldMember)]) {
         var seen = Set<String>()
-        var result: [DictionaryEntry] = []
+        var result: [StructuredFieldDictionaryEntry] = []
         for e in entries {
             guard BareItem.isValidKey(e.key) else { return nil }
             guard seen.insert(e.key).inserted else { return nil }
-            result.append(DictionaryEntry(key: e.key, value: e.value))
+            result.append(StructuredFieldDictionaryEntry(key: e.key, value: e.value))
         }
         self.entries = result
     }
 
     /// Creates a dictionary from entries already known to have valid,
     /// unique keys (used by the parser, which tracks keys itself).
-    init(uncheckedEntries: [DictionaryEntry]) {
+    init(uncheckedEntries: [StructuredFieldDictionaryEntry]) {
         entries = uncheckedEntries
     }
 
@@ -93,18 +93,18 @@ public struct Dictionary: Equatable, Hashable, Sendable {
     public var isEmpty: Bool { entries.isEmpty }
 
     /// The value for a key, or `nil` if absent.
-    public func value(forKey key: String) -> Member? {
+    public func value(forKey key: String) -> StructuredFieldMember? {
         entries.first { $0.key == key }?.value
     }
 
     /// Returns a copy with `key` set to `value`, replacing any existing entry
     /// for `key` in place (last value wins).
-    public func replacingValue(_ value: Member, forKey key: String) -> Dictionary {
+    public func replacingValue(_ value: StructuredFieldMember, forKey key: String) -> StructuredFieldDictionary {
         var copy = self
         if let i = copy.entries.firstIndex(where: { $0.key == key }) {
-            copy.entries[i] = DictionaryEntry(key: key, value: value)
+            copy.entries[i] = StructuredFieldDictionaryEntry(key: key, value: value)
         } else {
-            copy.entries.append(DictionaryEntry(key: key, value: value))
+            copy.entries.append(StructuredFieldDictionaryEntry(key: key, value: value))
         }
         return copy
     }

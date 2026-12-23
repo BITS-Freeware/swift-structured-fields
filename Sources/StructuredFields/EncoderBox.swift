@@ -60,36 +60,36 @@ extension StructuredFieldEncoder {
             if let value = entries.first(where: { $0.key == "value" }), !value.node.isInnerList {
                 return .item(try makeItem(entries, path: path))
             }
-            let members = try entries.map { entry -> DictionaryEntry in
+            let members = try entries.map { entry -> StructuredFieldDictionaryEntry in
                 switch entry.node {
-                case .bare(let bare): return DictionaryEntry(key: entry.key, value: .item(Item(value: bare)))
-                case .item(let item): return DictionaryEntry(key: entry.key, value: .item(item))
-                case .innerList(let list): return DictionaryEntry(key: entry.key, value: .innerList(list))
+                case .bare(let bare): return StructuredFieldDictionaryEntry(key: entry.key, value: .item(StructuredFieldItem(value: bare)))
+                case .item(let item): return StructuredFieldDictionaryEntry(key: entry.key, value: .item(item))
+                case .innerList(let list): return StructuredFieldDictionaryEntry(key: entry.key, value: .innerList(list))
                 case .list, .dictionary:
                     throw FieldCodingError("\(entry.key) cannot be a nested struct, dictionary, or array of arrays: a Dictionary member must be an Item or an Inner List (RFC 9651 section 3.2) at \(path)")
                 }
             }
-            return .dictionary(Dictionary(uncheckedEntries: members))
+            return .dictionary(StructuredFieldDictionary(uncheckedEntries: members))
         }
 
         /// An Item: `value` is the bare value, and the rest are parameters.
-        private func makeItem(_ entries: [(key: String, node: Node)], path: String) throws -> Item {
+        private func makeItem(_ entries: [(key: String, node: Node)], path: String) throws -> StructuredFieldItem {
             var value = BareItem.boolean(true)
-            var parameters: [Parameter] = []
+            var parameters: [StructuredFieldParameter] = []
             for entry in entries {
                 guard case .bare(let bare) = entry.node else {
                     throw FieldCodingError("\(entry.key) must be a single value (an Item's value and parameters are bare items) at \(path)")
                 }
-                if entry.key == "value" { value = bare } else { parameters.append(Parameter(key: entry.key, value: bare)) }
+                if entry.key == "value" { value = bare } else { parameters.append(StructuredFieldParameter(key: entry.key, value: bare)) }
             }
-            return Item(value: value, parameters: Parameters(uncheckedEntries: parameters))
+            return StructuredFieldItem(value: value, parameters: StructuredFieldParameters(uncheckedEntries: parameters))
         }
 
         private func makeUnkeyedNode(path: String) throws -> Node {
             var hasInnerLists = false
-            let members = try self.members.map { member -> Member in
+            let members = try self.members.map { member -> StructuredFieldMember in
                 switch try member.resolved() {
-                case .bare(let bare): return .item(Item(value: bare))
+                case .bare(let bare): return .item(StructuredFieldItem(value: bare))
                 case .item(let item): return .item(item)
                 case .innerList(let list):
                     hasInnerLists = true
@@ -99,7 +99,7 @@ extension StructuredFieldEncoder {
                 }
             }
             // Only a List at the top level can hold Inner Lists.
-            if hasInnerLists { return .list(List(members: members)) }
+            if hasInnerLists { return .list(StructuredFieldList(members: members)) }
             return .innerList(InnerList(items: members.compactMap { member in
                 if case .item(let item) = member { return item } else { return nil }
             }))
