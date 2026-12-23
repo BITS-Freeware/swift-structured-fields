@@ -44,7 +44,7 @@ public enum StructuredFieldHeader: Equatable, Sendable {
     /// space is rejected). An empty value, or a value that parses as none of
     /// the three shapes, throws a `ParseError`.
     public init(_ raw: String) throws {
-        if raw.allSatisfy({ $0 == " " }) {
+        if raw.utf8.allSatisfy({ $0 == 0x20 }) {
             throw ParseError("empty structured field value")
         }
         if let item = try? Parser().parseItem(raw) {
@@ -83,7 +83,7 @@ public enum StructuredFieldHeader: Equatable, Sendable {
     /// - Parameter lines: the raw values of every header line for the field,
     ///   in order. Must contain at least one non-empty line.
     public init(combining lines: [String]) throws {
-        let nonEmpty = lines.filter { !$0.allSatisfy { $0 == " " } }
+        let nonEmpty = lines.filter { !$0.utf8.allSatisfy { $0 == 0x20 } }
         if nonEmpty.isEmpty {
             throw ParseError("no structured field lines to combine")
         }
@@ -130,6 +130,9 @@ extension URLRequest {
     }
 
     /// Write a structured field by name, replacing any existing value.
+    ///
+    /// The value is not checked, but cannot start another header line. For
+    /// text that comes from elsewhere, call `serializeChecked()` first.
     public mutating func setStructuredField(_ name: String, _ value: StructuredFieldHeader) {
         setValue(value.serialize(), forHTTPHeaderField: name)
     }
@@ -143,7 +146,7 @@ extension HTTPURLResponse {
     /// Returns `nil` if the field is not present. Throws a `ParseError` if
     /// the value is present but is not a valid structured field value.
     public func structuredField(_ name: String, as type: StructuredFieldType? = nil) throws -> StructuredFieldHeader? {
-        guard let raw = allHeaderFields[name] as? String else { return nil }
+        guard let raw = value(forHTTPHeaderField: name) else { return nil }
         guard let type else { return try StructuredFieldHeader(combining: [raw]) }
         return try StructuredFieldHeader(combining: [raw], as: type)
     }

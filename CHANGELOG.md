@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A Decimal with more than 12 integer digits is an error also when the first ones are zeros, and base64 with more padding than it takes (`:====:`) is one too (RFC 9651 sections 4.2.4 and 4.2.7).
+- A `Date`, `Decimal`, `Data`, `Token`, or `DisplayString` encodes correctly as a whole field: a `Date` became a Decimal, and a `Token` an error.
+- `StructuredFieldEncoder` can be used more than once, and a type that asks for its container twice (as one does that adds the members of another type to its own) keeps the members of the first.
+- A type that wraps another one through a single-value container keeps the parameters of an Item, and can wrap an array.
+- Nested containers in a List work in both directions, and decoding one that fails no longer moves on to the next member.
+- `serialize()` never writes a control character. The cases of `BareItem` take any text, and a line break in a String or Token could end the header line and start another.
+- `HTTPURLResponse.structuredField(_:)` finds the header whatever its case.
+- Errors of the `Codable` layer name the key or index of the value that is wrong, and the key that is not valid.
+- Decoding a Dictionary with many members takes linear time.
+
 - Parsing a Dictionary, a list of parameters or the parameters of an Inner List is now linear in the input size. It was quadratic: 16,000 keys took about 12 seconds.
 - The Codable encoder no longer traps on `UInt`/`UInt64` values above `Int.max`; it throws a `FieldCodingError`. Integers outside plus or minus 999,999,999,999,999 now throw instead of emitting an invalid 19-digit value.
 - `BareItem(integer:)` and `DecimalValue(rawMilliUnits:)` return `nil` for `Int.min` instead of trapping.
@@ -26,12 +36,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `serializeChecked()` on every type, which throws a `SerializationError` for a value that has no wire form.
+- `StructuredFieldDecoder.decode(_:)` and `StructuredFieldDecoder(header:)`. `userInfo` can be set on the encoder and the decoder.
+- `Decimal` decodes from an Integer, as `Double` does.
+
 - `StructuredFieldType` and `StructuredFieldHeader(_:as:)`, `StructuredFieldHeader(combining:as:)`, and `structuredField(_:as:)` on `URLRequest` and `HTTPURLResponse`, for fields whose shape is known.
 - `Sendable` conformance for `StructuredFieldHeader`, `StructuredFieldEncoder.Node`, `ParseError` and `FieldCodingError`.
 - Hostile-input regression tests, and the 5.10 floor is now built and tested in CI.
 
 ### Changed
 
+- Encoding `nil` into a List throws, instead of leaving the member out.
 - Source files split to stay under 400 lines (no API change).
 
 ## [0.1.1] - 2026-12-03

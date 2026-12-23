@@ -21,9 +21,6 @@ struct Cursor {
 
     mutating func advance() { pos += 1 }
 
-    /// The remaining bytes as a String.
-    var rest: String { String(decoding: Array(bytes[pos...]), as: UTF8.self) }
-
     /// Whether the next byte is OWS (space or tab).
     var isOWS: Bool {
         guard let b = current else { return false }
@@ -43,9 +40,6 @@ struct Cursor {
 }
 
 /// The parser for RFC 9651 structured field values.
-///
-/// M2 implements item parsing (bare items and parameters). List and
-/// dictionary parsing are added in M3.
 public struct Parser: Sendable {
     public init() {}
 
@@ -178,18 +172,19 @@ public struct Parser: Sendable {
             throw ParseError("byte sequence needs closing delimiter")
         }
         c.advance() // consume closing :
-        // Padding `=` may only appear as a trailing run.
-        let s = String(decoding: chars, as: UTF8.self)
-        if let firstEq = s.firstIndex(of: "=") {
-            let after = s[s.index(after: firstEq)...]
-            if after.contains(where: { $0 != "=" }) {
-                throw ParseError("invalid base64 padding")
-            }
-        }
-        guard let data = base64Decode(s) else {
-            throw ParseError("invalid base64")
-        }
+        guard let data = decodeBase64(chars) else { throw ParseError("invalid base64") }
         return .byteSequence(data)
+    }
+
+    /// Decodes base64 whose padding may be left out in part or in whole
+    /// (RFC 9651 section 4.2.7), but not be longer than it takes or stand
+    /// anywhere but at the end.
+    private func decodeBase64(_ text: [UInt8]) -> Data? {
+        let digits = text.prefix { $0 != 0x3D }
+        let padding = (4 - digits.count % 4) % 4
+        let given = text[digits.endIndex...]
+        guard given.count <= padding, given.allSatisfy({ $0 == 0x3D }) else { return nil }
+        return Data(base64Encoded: Data(digits + Array(repeating: 0x3D, count: padding)))
     }
 
     /// Parse a display string: `%` followed by percent-encoded UTF-8.
@@ -206,11 +201,11 @@ public struct Parser: Sendable {
             } else if b == 0x25 /* % */ {
                 // percent-encoded byte
                 c.advance()
-                guard let h = c.current, let l = bytes(c, 2) else {
+                guard c.pos + 1 < c.bytes.count else {
                     throw ParseError("truncated percent escape")
                 }
-                _ = h
-                guard let hi = hexValue(l.0), let lo = hexValue(l.1) else {
+                // Capital digits are an error (RFC 9651 section 4.2.10).
+                guard let hi = hexValue(c.bytes[c.pos]), let lo = hexValue(c.bytes[c.pos + 1]) else {
                     throw ParseError("invalid percent escape")
                 }
                 out.append(UInt8(hi * 16 + lo))
@@ -226,11 +221,12 @@ public struct Parser: Sendable {
             throw ParseError("unterminated display string")
         }
         c.advance() // consume closing "
-        // Validate the bytes are valid UTF-8.
-        guard String(bytes: out, encoding: .utf8) != nil else {
+        // Decoding repairs what is not UTF-8, and so changes it.
+        let text = String(decoding: out, as: UTF8.self)
+        guard text.utf8.elementsEqual(out) else {
             throw ParseError("invalid UTF-8 in display string")
         }
-        return .displayString(String(decoding: out, as: UTF8.self))
+        return .displayString(text)
     }
 
     /// Parse a string: a double-quoted value with printable-ASCII content.
@@ -298,6 +294,9 @@ public struct Parser: Sendable {
         guard !intChars.isEmpty else { throw ParseError("number needs digits") }
         // If there is a fractional part, it is a decimal.
         if c.current == 0x2E /* . */ {
+            // The limits count the digits as they are written, leading zeros
+            // included (RFC 9651 section 4.2.4).
+            guard intChars.count <= 12 else { throw ParseError("too many integer digits in decimal") }
             c.advance()
             var fracChars: [UInt8] = []
             while let b = c.current, BareItem.isDigit(b) {
@@ -306,10 +305,6 @@ public struct Parser: Sendable {
             }
             guard !fracChars.isEmpty else { throw ParseError("decimal needs fractional digits") }
             guard fracChars.count <= 3 else { throw ParseError("too many fractional digits") }
-            // RFC 9651: at most 15 digits total (integer + fractional).
-            guard intChars.count + fracChars.count <= 15 else {
-                throw ParseError("too many digits")
-            }
             let intPart = Int(String(decoding: intChars, as: UTF8.self)) ?? 0
             // Pad the fractional part to three digits.
             var frac = String(decoding: fracChars, as: UTF8.self)
@@ -351,12 +346,6 @@ public struct Parser: Sendable {
 
     // MARK: - Helpers
 
-    /// The next two bytes, or `nil` if fewer than two remain.
-    private func bytes(_ c: Cursor, _ n: Int) -> (UInt8, UInt8)? {
-        guard c.pos + n < c.bytes.count else { return nil }
-        return (c.bytes[c.pos], c.bytes[c.pos + 1])
-    }
-
     private func hexValue(_ b: UInt8) -> Int? {
         switch b {
         case 0x30...0x39: return Int(b - 0x30)
@@ -380,13 +369,5 @@ public struct Parser: Sendable {
     /// Tab and other control bytes are not allowed.
     private func isDisplayStringChar(_ b: UInt8) -> Bool {
         return (0x20...0x7E).contains(b)
-    }
-
-    /// Decode a base64 string, allowing the lenient padding the suite uses.
-    private func base64Decode(_ s: String) -> Data? {
-        // Normalize: strip any padding, then re-pad to a multiple of 4.
-        var t = s.replacingOccurrences(of: "=", with: "")
-        while t.count % 4 != 0 { t.append("=") }
-        return Data(base64Encoded: t)
     }
 }
