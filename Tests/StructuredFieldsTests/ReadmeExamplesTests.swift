@@ -7,7 +7,7 @@ import Foundation
 final class ReadmeExamplesTests: XCTestCase {
 
     struct CacheStatus: Codable, Equatable {
-        var value: Token
+        var value: StructuredFieldToken
         var hit: Bool?
         var ttl: Int?
     }
@@ -18,14 +18,14 @@ final class ReadmeExamplesTests: XCTestCase {
     }
 
     struct ProxyStatus: Codable, Equatable {
-        var value: Token
-        var error: Token?
+        var value: StructuredFieldToken
+        var error: StructuredFieldToken?
     }
 
     // MARK: Parsing
 
     func testParsing() throws {
-        let parser = Parser()
+        let parser = StructuredFieldParser()
         let item = try parser.parseItem("ExampleCache;hit;ttl=376")
         let list = try parser.parseList("a, (b c), d")
         let dict = try parser.parseDictionary("u=5, i")
@@ -39,22 +39,22 @@ final class ReadmeExamplesTests: XCTestCase {
     // MARK: Building values programmatically
 
     func testBuildingValues() throws {
-        let value = Item(
+        let value = StructuredFieldItem(
             value: .token("ExampleCache"),
-            parameters: Parameters(entries: [
+            parameters: StructuredFieldParameters(entries: [
                 ("hit", .boolean(true)),
                 ("ttl", .integer(376))
             ])!
         )
         XCTAssertEqual(value.serialize(), "ExampleCache;hit;ttl=376")
 
-        let list = List(members: [
-            .item(Item(value: .token("a"))),
+        let list = StructuredFieldList(members: [
+            .item(StructuredFieldItem(value: .token("a"))),
             .innerList(InnerList(items: [
-                Item(value: .token("b")),
-                Item(value: .token("c"))
+                StructuredFieldItem(value: .token("b")),
+                StructuredFieldItem(value: .token("c"))
             ])),
-            .item(Item(value: .token("d")))
+            .item(StructuredFieldItem(value: .token("d")))
         ])
         XCTAssertEqual(list.serialize(), "a, (b c), d")
     }
@@ -62,7 +62,7 @@ final class ReadmeExamplesTests: XCTestCase {
     // MARK: URLRequest and HTTPURLResponse
 
     func testFoundationHelpers() throws {
-        let parser = Parser()
+        let parser = StructuredFieldParser()
         let dict = try parser.parseDictionary("u=5, i")
 
         let header = try StructuredFieldHeader("u=5, i")
@@ -82,7 +82,7 @@ final class ReadmeExamplesTests: XCTestCase {
     // MARK: Typed fields with Codable
 
     func testCodableItem() throws {
-        let parser = Parser()
+        let parser = StructuredFieldParser()
         let item = try parser.parseItem("ExampleCache;hit;ttl=376")
         let status = try CacheStatus(from: StructuredFieldDecoder(item: item))
         XCTAssertEqual(status.value.rawValue, "ExampleCache")
@@ -94,7 +94,7 @@ final class ReadmeExamplesTests: XCTestCase {
     }
 
     func testCodableDictionary() throws {
-        let parser = Parser()
+        let parser = StructuredFieldParser()
         let dict = try parser.parseDictionary("u=5, i")
         let priority = try Priority(from: StructuredFieldDecoder(dictionary: dict))
         XCTAssertEqual(priority.u, 5)
@@ -102,7 +102,7 @@ final class ReadmeExamplesTests: XCTestCase {
     }
 
     func testCodableList() throws {
-        let parser = Parser()
+        let parser = StructuredFieldParser()
         let list = try parser.parseList("ThisProxy;error=read_timeout, OtherProxy")
         let statuses = try [ProxyStatus](from: StructuredFieldDecoder(list: list))
         XCTAssertEqual(statuses.count, 2)

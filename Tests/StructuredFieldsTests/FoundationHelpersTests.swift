@@ -8,37 +8,37 @@ final class FoundationHelpersTests: XCTestCase {
 
     func testParseItem() throws {
         let h = try StructuredFieldHeader("42; x=1")
-        XCTAssertEqual(h, .item(Item(value: .integer(42),
-                                     parameters: Parameters(entries: [("x", .integer(1))])!)))
+        XCTAssertEqual(h, .item(StructuredFieldItem(value: .integer(42),
+                                     parameters: StructuredFieldParameters(entries: [("x", .integer(1))])!)))
     }
 
     func testParseBareItem() throws {
         let h = try StructuredFieldHeader("on")
-        XCTAssertEqual(h, .item(Item(value: .token("on"))))
+        XCTAssertEqual(h, .item(StructuredFieldItem(value: .token("on"))))
     }
 
     func testParseList() throws {
         let h = try StructuredFieldHeader("a, b, c")
-        XCTAssertEqual(h, .list(List(members: [
-            .item(Item(value: .token("a"))),
-            .item(Item(value: .token("b"))),
-            .item(Item(value: .token("c"))),
+        XCTAssertEqual(h, .list(StructuredFieldList(members: [
+            .item(StructuredFieldItem(value: .token("a"))),
+            .item(StructuredFieldItem(value: .token("b"))),
+            .item(StructuredFieldItem(value: .token("c"))),
         ])))
     }
 
     func testParseDictionary() throws {
         let h = try StructuredFieldHeader("a=1, b=2")
-        XCTAssertEqual(h, .dictionary(Dictionary(entries: [
-            ("a", .item(Item(value: .integer(1)))),
-            ("b", .item(Item(value: .integer(2)))),
+        XCTAssertEqual(h, .dictionary(StructuredFieldDictionary(entries: [
+            ("a", .item(StructuredFieldItem(value: .integer(1)))),
+            ("b", .item(StructuredFieldItem(value: .integer(2)))),
         ])!))
     }
 
     func testParseSingleEntryDictionary() throws {
         // A single key=value is a Dictionary, not an Item or a List.
         let h = try StructuredFieldHeader("a=1")
-        XCTAssertEqual(h, .dictionary(Dictionary(entries: [
-            ("a", .item(Item(value: .integer(1)))),
+        XCTAssertEqual(h, .dictionary(StructuredFieldDictionary(entries: [
+            ("a", .item(StructuredFieldItem(value: .integer(1)))),
         ])!))
     }
 
@@ -63,28 +63,28 @@ final class FoundationHelpersTests: XCTestCase {
 
     func testCombineSingleLine() throws {
         let h = try StructuredFieldHeader(combining: ["a, b"])
-        XCTAssertEqual(h, .list(List(members: [
-            .item(Item(value: .token("a"))),
-            .item(Item(value: .token("b"))),
+        XCTAssertEqual(h, .list(StructuredFieldList(members: [
+            .item(StructuredFieldItem(value: .token("a"))),
+            .item(StructuredFieldItem(value: .token("b"))),
         ])))
     }
 
     func testCombineMultipleLines() throws {
         // RFC 9651 §4.2: several field lines are combined with ", ".
         let h = try StructuredFieldHeader(combining: ["a, b", "c, d"])
-        XCTAssertEqual(h, .list(List(members: [
-            .item(Item(value: .token("a"))),
-            .item(Item(value: .token("b"))),
-            .item(Item(value: .token("c"))),
-            .item(Item(value: .token("d"))),
+        XCTAssertEqual(h, .list(StructuredFieldList(members: [
+            .item(StructuredFieldItem(value: .token("a"))),
+            .item(StructuredFieldItem(value: .token("b"))),
+            .item(StructuredFieldItem(value: .token("c"))),
+            .item(StructuredFieldItem(value: .token("d"))),
         ])))
     }
 
     func testCombineIgnoresBlankLines() throws {
         let h = try StructuredFieldHeader(combining: ["a", "", "  ", "b"])
-        XCTAssertEqual(h, .list(List(members: [
-            .item(Item(value: .token("a"))),
-            .item(Item(value: .token("b"))),
+        XCTAssertEqual(h, .list(StructuredFieldList(members: [
+            .item(StructuredFieldItem(value: .token("a"))),
+            .item(StructuredFieldItem(value: .token("b"))),
         ])))
     }
 
@@ -133,9 +133,9 @@ final class FoundationHelpersTests: XCTestCase {
     func testURLRequestWriteRead() throws {
         var req = URLRequest(url: URL(string: "https://example.com")!)
         req.setStructuredField("Cache-Status",
-                               .list(List(members: [
-                                   .item(Item(value: .string("a"),
-                                              parameters: Parameters(entries: [("x", .integer(1))])!)),
+                               .list(StructuredFieldList(members: [
+                                   .item(StructuredFieldItem(value: .string("a"),
+                                              parameters: StructuredFieldParameters(entries: [("x", .integer(1))])!)),
                                ])))
         let h = try req.structuredField("Cache-Status")
         XCTAssertEqual(h?.serialize(), "\"a\";x=1")
@@ -144,8 +144,8 @@ final class FoundationHelpersTests: XCTestCase {
     func testURLRequestWriteReadDictionary() throws {
         var req = URLRequest(url: URL(string: "https://example.com")!)
         req.setStructuredField("Priority",
-                               .dictionary(Dictionary(entries: [
-                                   ("u", .item(Item(value: .integer(3)))),
+                               .dictionary(StructuredFieldDictionary(entries: [
+                                   ("u", .item(StructuredFieldItem(value: .integer(3)))),
                                ])!))
         let h = try req.structuredField("Priority")
         XCTAssertEqual(h?.serialize(), "u=3")
@@ -158,8 +158,8 @@ final class FoundationHelpersTests: XCTestCase {
 
     func testURLRequestOverwrite() throws {
         var req = URLRequest(url: URL(string: "https://example.com")!)
-        req.setStructuredField("X", .item(Item(value: .integer(1))))
-        req.setStructuredField("X", .item(Item(value: .integer(2))))
+        req.setStructuredField("X", .item(StructuredFieldItem(value: .integer(1))))
+        req.setStructuredField("X", .item(StructuredFieldItem(value: .integer(2))))
         let h = try req.structuredField("X")
         XCTAssertEqual(h?.serialize(), "2")
     }

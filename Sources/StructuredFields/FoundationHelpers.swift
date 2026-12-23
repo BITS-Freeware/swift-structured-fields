@@ -11,16 +11,16 @@ public enum StructuredFieldType: Sendable, Equatable {
 /// A parsed HTTP Structured Field Value, in one of its three shapes.
 ///
 /// This is the value you read from or write to an HTTP header. It wraps the
-/// library's `Item`, `List` and `Dictionary` types and knows how to parse a
+/// library's `StructuredFieldItem`, `StructuredFieldList` and `StructuredFieldDictionary` types and knows how to parse a
 /// raw header value and to serialize back to the wire form.
 ///
 /// A header's shape is fixed by the specification that defines it. When you
 /// know it, pass it (`init(_:as:)`); the untyped initializers guess and
 /// cannot tell, for example, the Dictionary `a` from the Item `a`.
 public enum StructuredFieldHeader: Equatable, Sendable {
-    case item(Item)
-    case list(List)
-    case dictionary(Dictionary)
+    case item(StructuredFieldItem)
+    case list(StructuredFieldList)
+    case dictionary(StructuredFieldDictionary)
 
     /// Parse a single raw header value as a known shape.
     ///
@@ -29,9 +29,9 @@ public enum StructuredFieldHeader: Equatable, Sendable {
     /// Dictionary, and an error for an Item.
     public init(_ raw: String, as type: StructuredFieldType) throws {
         switch type {
-        case .item: self = .item(try Parser().parseItem(raw))
-        case .list: self = .list(try Parser().parseList(raw))
-        case .dictionary: self = .dictionary(try Parser().parseDictionary(raw))
+        case .item: self = .item(try StructuredFieldParser().parseItem(raw))
+        case .list: self = .list(try StructuredFieldParser().parseList(raw))
+        case .dictionary: self = .dictionary(try StructuredFieldParser().parseDictionary(raw))
         }
     }
 
@@ -42,24 +42,24 @@ public enum StructuredFieldHeader: Equatable, Sendable {
     /// parses as the Item `a`; use `init(_:as:)` when the shape is known.
     /// Only spaces are ignored at the start and end (a tab or a non-breaking
     /// space is rejected). An empty value, or a value that parses as none of
-    /// the three shapes, throws a `ParseError`.
+    /// the three shapes, throws a `StructuredFieldParseError`.
     public init(_ raw: String) throws {
-        if raw.allSatisfy({ $0 == " " }) {
-            throw ParseError("empty structured field value")
+        if raw.utf8.allSatisfy({ $0 == 0x20 }) {
+            throw StructuredFieldParseError("empty structured field value")
         }
-        if let item = try? Parser().parseItem(raw) {
+        if let item = try? StructuredFieldParser().parseItem(raw) {
             self = .item(item)
             return
         }
-        if let list = try? Parser().parseList(raw) {
+        if let list = try? StructuredFieldParser().parseList(raw) {
             self = .list(list)
             return
         }
-        if let dict = try? Parser().parseDictionary(raw) {
+        if let dict = try? StructuredFieldParser().parseDictionary(raw) {
             self = .dictionary(dict)
             return
         }
-        throw ParseError("not a valid structured field value")
+        throw StructuredFieldParseError("not a valid structured field value")
     }
 
     /// Combine repeated header lines for one field of a known shape.
@@ -83,21 +83,21 @@ public enum StructuredFieldHeader: Equatable, Sendable {
     /// - Parameter lines: the raw values of every header line for the field,
     ///   in order. Must contain at least one non-empty line.
     public init(combining lines: [String]) throws {
-        let nonEmpty = lines.filter { !$0.allSatisfy { $0 == " " } }
+        let nonEmpty = lines.filter { !$0.utf8.allSatisfy { $0 == 0x20 } }
         if nonEmpty.isEmpty {
-            throw ParseError("no structured field lines to combine")
+            throw StructuredFieldParseError("no structured field lines to combine")
         }
         if nonEmpty.count == 1 {
             try self.init(nonEmpty[0])
             return
         }
         let combined = nonEmpty.joined(separator: ", ")
-        if let list = try? Parser().parseList(combined) {
+        if let list = try? StructuredFieldParser().parseList(combined) {
             self = .list(list)
-        } else if let dict = try? Parser().parseDictionary(combined) {
+        } else if let dict = try? StructuredFieldParser().parseDictionary(combined) {
             self = .dictionary(dict)
         } else {
-            throw ParseError("repeated header lines do not form a valid List or Dictionary")
+            throw StructuredFieldParseError("repeated header lines do not form a valid List or Dictionary")
         }
     }
 
@@ -121,7 +121,7 @@ public enum StructuredFieldHeader: Equatable, Sendable {
 extension URLRequest {
     /// Read a structured field by name, combining any repeated header lines.
     ///
-    /// Returns `nil` if the field is not present. Throws a `ParseError` if
+    /// Returns `nil` if the field is not present. Throws a `StructuredFieldParseError` if
     /// the value is present but is not a valid structured field value.
     public func structuredField(_ name: String, as type: StructuredFieldType? = nil) throws -> StructuredFieldHeader? {
         guard let raw = value(forHTTPHeaderField: name) else { return nil }
@@ -130,6 +130,9 @@ extension URLRequest {
     }
 
     /// Write a structured field by name, replacing any existing value.
+    ///
+    /// The value is not checked, but cannot start another header line. For
+    /// text that comes from elsewhere, call `serializeChecked()` first.
     public mutating func setStructuredField(_ name: String, _ value: StructuredFieldHeader) {
         setValue(value.serialize(), forHTTPHeaderField: name)
     }
@@ -140,10 +143,10 @@ extension URLRequest {
 extension HTTPURLResponse {
     /// Read a structured field by name, combining any repeated header lines.
     ///
-    /// Returns `nil` if the field is not present. Throws a `ParseError` if
+    /// Returns `nil` if the field is not present. Throws a `StructuredFieldParseError` if
     /// the value is present but is not a valid structured field value.
     public func structuredField(_ name: String, as type: StructuredFieldType? = nil) throws -> StructuredFieldHeader? {
-        guard let raw = allHeaderFields[name] as? String else { return nil }
+        guard let raw = value(forHTTPHeaderField: name) else { return nil }
         guard let type else { return try StructuredFieldHeader(combining: [raw]) }
         return try StructuredFieldHeader(combining: [raw], as: type)
     }

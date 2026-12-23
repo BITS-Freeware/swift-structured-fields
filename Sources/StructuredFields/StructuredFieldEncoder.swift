@@ -6,7 +6,7 @@ import Foundation
 /// The mapping mirrors `StructuredFieldDecoder`:
 ///
 /// - `Int` → integer, `Decimal` → decimal, `String` → string, `Bool` →
-///   boolean, `Data` → byte sequence, `Date` → date, `Token` → token,
+///   boolean, `Data` → byte sequence, `Date` → date, `StructuredFieldToken` → token,
 ///   `DisplayString` → display string.
 /// - An array `[T]` → a List (at the top level) or an Inner List (nested).
 /// - A struct → a Dictionary (at the top level) or an Item (when it has a
@@ -17,93 +17,84 @@ public struct StructuredFieldEncoder: Encoder {
     /// A node in the value tree being built.
     public enum Node: Sendable {
         case bare(BareItem)
-        case item(Item)
-        case list(List)
+        case item(StructuredFieldItem)
+        case list(StructuredFieldList)
         case innerList(InnerList)
-        case dictionary(Dictionary)
+        case dictionary(StructuredFieldDictionary)
     }
 
     public let codingPath: [CodingKey]
-    public let userInfo: [CodingUserInfoKey: Any]
+    public var userInfo: [CodingUserInfoKey: Any] = [:]
 
     /// Shared mutable state, so containers (value types) can write the node
     /// being built and the top-level encoder can read it back.
-    let storage: Storage
+    private let storage = Storage()
 
     /// Creates an encoder for a top-level value.
     public init(codingPath: [CodingKey] = []) {
         self.codingPath = codingPath
-        self.userInfo = [:]
-        self.storage = Storage()
     }
 
-    init(node: Node, codingPath: [CodingKey]) {
-        self.codingPath = codingPath
-        self.userInfo = [:]
-        self.storage = Storage()
-        self.storage.current = Box(node: node)
+    /// Encodes a `Codable` value and returns the top-level node.
+    ///
+    /// A top-level array is a `StructuredFieldList`; a nested array is an `InnerList`. This
+    /// mirrors the decoder, which is built from a parsed `StructuredFieldItem`, `StructuredFieldList`, or
+    /// `StructuredFieldDictionary`.
+    public func encode<T: Encodable>(_ value: T) throws -> Node {
+        let node = try sibling().node(for: value)
+        if case .innerList(let inner) = node {
+            return .list(StructuredFieldList(members: inner.items.map { StructuredFieldMember(item: $0) }))
+        }
+        return node
     }
 
     // MARK: - Encoder
 
     public func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
-        let box = Box(kind: .keyed)
-        storage.current = box
-        return KeyedEncodingContainer(EncoderKeyedContainer<Key>(box: box, encoder: self))
+        KeyedEncodingContainer(EncoderKeyedContainer<Key>(box: box(.keyed), encoder: self))
     }
 
     public func unkeyedContainer() -> UnkeyedEncodingContainer {
-        let box = Box(kind: .unkeyed)
-        storage.current = box
-        return EncoderUnkeyedContainer(box: box, encoder: self)
+        EncoderUnkeyedContainer(box: box(.unkeyed), encoder: self)
     }
 
     public func singleValueContainer() -> SingleValueEncodingContainer {
-        let box = Box(kind: .single)
-        storage.current = box
-        return EncoderSingleContainer(box: box, encoder: self)
+        EncoderSingleContainer(box: box(.single), encoder: self)
     }
 
     // MARK: - Helpers
 
+    /// The box of the container of this kind. A type may ask for its
+    /// container more than once, and then goes on with the same one.
+    private func box(_ kind: Box.Kind) -> Box {
+        if let current = storage.current, current.kind == kind { return current }
+        let box = Box(kind: kind)
+        storage.current = box
+        return box
+    }
+
     var pathString: String {
-        codingPath.map { $0.stringValue }.joined(separator: ".")
+        codingPath.isEmpty ? "the top level" : codingPath.map(\.stringValue).joined(separator: ".")
     }
 
-    /// A child encoder for a nested node.
-    func child(_ child: Node, key: CodingKey?) -> StructuredFieldEncoder {
-        var path = codingPath
-        if let key { path.append(key) }
-        return StructuredFieldEncoder(node: child, codingPath: path)
+    /// An encoder for the value under `key`.
+    func child(_ key: CodingKey) -> StructuredFieldEncoder {
+        var child = StructuredFieldEncoder(codingPath: codingPath + [key])
+        child.userInfo = userInfo
+        return child
     }
 
-    /// The node produced by the most recent top-level container.
+    /// An encoder at the same place that has encoded nothing yet.
+    private func sibling() -> StructuredFieldEncoder {
+        var sibling = StructuredFieldEncoder(codingPath: codingPath)
+        sibling.userInfo = userInfo
+        return sibling
+    }
+
+    /// The node that was encoded here.
     func finish() throws -> Node {
-        guard let box = storage.current, let node = try box.makeNode(path: pathString) else {
-            throw FieldCodingError("no value was encoded at \(pathString.isEmpty ? "the top level" : pathString)")
-        }
-        return node
-    }
-}
-
-// MARK: - Top-level encode entry point
-
-extension StructuredFieldEncoder {
-    /// Encodes a `Codable` value and returns the resulting node.
-    func encodeValue<T: Encodable>(_ value: T) throws -> Node {
-        try value.encode(to: self)
-        return try finish()
-    }
-
-    /// Encodes a `Codable` value and returns the top-level node.
-    ///
-    /// A top-level array is wrapped in a `List`; a nested array is an
-    /// `InnerList`. This mirrors the decoder, which is built from a parsed
-    /// `Item`, `List` or `Dictionary`.
-    public func encode<T: Encodable>(_ value: T) throws -> Node {
-        let node = try encodeValue(value)
-        if case .innerList(let inner) = node {
-            return .list(List(members: inner.items.map { Member(item: $0) }))
+        guard let node = try storage.current?.makeNode(path: pathString) else {
+            throw FieldCodingError("no value was encoded at \(pathString)")
         }
         return node
     }
@@ -114,34 +105,30 @@ extension StructuredFieldEncoder {
 extension StructuredFieldEncoder {
     /// Encodes any `Encodable` into a node, handling the types that map
     /// directly to bare items.
-    func encodeNode<T: Encodable>(_ value: T) throws -> Node {
-        if let token = value as? Token {
-            guard let t = BareItem(token: token.rawValue) else {
+    func node<T: Encodable>(for value: T) throws -> Node {
+        switch value {
+        case let token as StructuredFieldToken:
+            guard let bare = BareItem(token: token.rawValue) else {
                 throw FieldCodingError("invalid token \(token.rawValue) at \(pathString)")
             }
-            return .bare(t)
+            return .bare(bare)
+        case let string as DisplayString: return .bare(.displayString(string.rawValue))
+        case let string as String: return .bare(try stringBare(string))
+        case let decimal as Decimal: return .bare(try decimalBare(decimal))
+        case let date as Date: return .bare(try dateBare(date))
+        case let data as Data: return .bare(.byteSequence(data))
+        default:
+            let encoder = sibling()
+            try value.encode(to: encoder)
+            return try encoder.finish()
         }
-        if let ds = value as? DisplayString {
-            return .bare(.displayString(ds.rawValue))
+    }
+
+    func stringBare(_ value: String) throws -> BareItem {
+        guard let bare = BareItem(string: value) else {
+            throw FieldCodingError("invalid string \(value) at \(pathString): a String is printable ASCII, and a DisplayString any text")
         }
-        if let s = value as? String {
-            guard let str = BareItem(string: s) else {
-                throw FieldCodingError("invalid string \(s) at \(pathString)")
-            }
-            return .bare(str)
-        }
-        if let d = value as? Decimal {
-            return .bare(try decimalBare(d))
-        }
-        if let date = value as? Date {
-            return .bare(try dateBare(date))
-        }
-        if let data = value as? Data {
-            return .bare(.byteSequence(data))
-        }
-        let child = StructuredFieldEncoder(codingPath: codingPath)
-        try value.encode(to: child)
-        return try child.finish()
+        return bare
     }
 
     /// An integer bare item, or an error if the value is outside RFC 9651's

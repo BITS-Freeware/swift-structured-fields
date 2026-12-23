@@ -2,7 +2,7 @@ import XCTest
 import StructuredFields
 
 /// A seeded mutation fuzzer over the httpwg corpus. Every mutant must either
-/// throw a `ParseError` or parse to a value that serializes to ASCII and
+/// throw a `StructuredFieldParseError` or parse to a value that serializes to ASCII and
 /// re-parses to itself; the Codable decoder may throw but never trap.
 ///
 /// `SF_FUZZ_CASES` and `SF_FUZZ_SEED` override the defaults for a longer
@@ -69,14 +69,14 @@ final class MutationFuzzTests: XCTestCase {
     }
 
     private struct Loose: Decodable {
-        let a: Int?, b: String?, c: Bool?, d: Double?, e: Date?, f: Data?, g: Token?, h: [Int]?, i: Decimal?
+        let a: Int?, b: String?, c: Bool?, d: Double?, e: Date?, f: Data?, g: StructuredFieldToken?, h: [Int]?, i: Decimal?
     }
 
     private func check(_ input: String, file: StaticString = #filePath, line: UInt = #line) {
-        let p = Parser()
+        let p = StructuredFieldParser()
         func roundTrip<T: Equatable>(_ parse: (String) throws -> T, _ serialize: (T) -> String) {
             let value: T
-            do { value = try parse(input) } catch is ParseError { return } catch {
+            do { value = try parse(input) } catch is StructuredFieldParseError { return } catch {
                 return XCTFail("non-ParseError \(error) for \(input.debugDescription)", file: file, line: line)
             }
             let wire = serialize(value)

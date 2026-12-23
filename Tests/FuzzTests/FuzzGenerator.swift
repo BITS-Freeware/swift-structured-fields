@@ -102,22 +102,22 @@ struct FuzzGenerator {
     // MARK: - Parameters, items, members
 
     /// A random parameter collection: 0...3 entries with unique keys.
-    mutating func parameters() -> Parameters {
+    mutating func parameters() -> StructuredFieldParameters {
         var keys = Array(Self.paramKeys.shuffled(using: &rng))
         let n = int(0...min(3, keys.count))
         keys.removeSubrange(n..<keys.count)
-        return Parameters(entries: keys.map { ($0, bareItem()) })!
+        return StructuredFieldParameters(entries: keys.map { ($0, bareItem()) })!
     }
 
     /// A random item: a bare value with optional parameters.
-    mutating func item() -> Item {
-        Item(value: bareItem(), parameters: parameters())
+    mutating func item() -> StructuredFieldItem {
+        StructuredFieldItem(value: bareItem(), parameters: parameters())
     }
 
     /// A random inner list: 0...3 items with optional parameters.
     mutating func innerList() -> InnerList {
         let n = int(0...3)
-        var items: [Item] = []
+        var items: [StructuredFieldItem] = []
         for _ in 0..<n {
             items.append(item())
         }
@@ -125,24 +125,24 @@ struct FuzzGenerator {
     }
 
     /// A random member: an item or an inner list.
-    mutating func member() -> Member {
+    mutating func member() -> StructuredFieldMember {
         bool() ? .innerList(innerList()) : .item(item())
     }
 
     // MARK: - Top-level shapes
 
     /// A random list: 0...4 members.
-    mutating func list() -> List {
+    mutating func list() -> StructuredFieldList {
         let n = int(0...4)
-        return List(members: (0..<n).map { _ in member() })
+        return StructuredFieldList(members: (0..<n).map { _ in member() })
     }
 
     /// A random dictionary: 0...4 entries with unique keys.
-    mutating func dictionary() -> Dictionary {
+    mutating func dictionary() -> StructuredFieldDictionary {
         var keys = Array(Self.dictKeys.shuffled(using: &rng))
         let n = int(0...min(4, keys.count))
         keys.removeSubrange(n..<keys.count)
-        return Dictionary(entries: keys.map { ($0, member()) })!
+        return StructuredFieldDictionary(entries: keys.map { ($0, member()) })!
     }
 }
 

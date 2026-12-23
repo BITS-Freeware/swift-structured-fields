@@ -4,20 +4,20 @@ import Foundation
 ///
 /// This is the unit of a List and the value of a Dictionary member. A
 /// top-level Item is a bare value with parameters.
-public struct Item: Equatable, Hashable, Sendable {
+public struct StructuredFieldItem: Equatable, Hashable, Sendable {
     /// The bare value.
     public let value: BareItem
     /// The parameters, in order.
-    public let parameters: Parameters
+    public let parameters: StructuredFieldParameters
 
     /// Creates an item with a bare value and no parameters.
     public init(value: BareItem) {
         self.value = value
-        self.parameters = Parameters()
+        self.parameters = StructuredFieldParameters()
     }
 
     /// Creates an item with a bare value and parameters.
-    public init(value: BareItem, parameters: Parameters) {
+    public init(value: BareItem, parameters: StructuredFieldParameters) {
         self.value = value
         self.parameters = parameters
     }
@@ -27,12 +27,12 @@ public struct Item: Equatable, Hashable, Sendable {
 /// Dictionary member value.
 public struct InnerList: Equatable, Hashable, Sendable {
     /// The items, in order.
-    public let items: [Item]
+    public let items: [StructuredFieldItem]
     /// Parameters attached to the inner list itself (after the closing `)`).
-    public let parameters: Parameters
+    public let parameters: StructuredFieldParameters
 
     /// Creates an inner list from items.
-    public init(items: [Item], parameters: Parameters = Parameters()) {
+    public init(items: [StructuredFieldItem], parameters: StructuredFieldParameters = StructuredFieldParameters()) {
         self.items = items
         self.parameters = parameters
     }

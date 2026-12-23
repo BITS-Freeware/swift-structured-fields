@@ -51,16 +51,9 @@ public struct DecimalValue: Equatable, Hashable, Sendable, CustomStringConvertib
     /// Creates a decimal from a Foundation `Decimal`, or `nil` if the value
     /// cannot be represented exactly in milli-units (i.e. it has more than
     /// three fractional digits) or its magnitude exceeds the bound.
-    ///
-    /// This Foundation's `Decimal` exposes only `description` and
-    /// `exponent`, so the conversion parses the canonical `description`
-    /// (optional `-`, integer part, optional `.` and fractional digits)
-    /// exactly, rather than truncating a fractional milli-unit.
     public init?(decimal: Decimal) {
-        // This Foundation's `Decimal` exposes only `description` and
-        // `exponent`, not the `NSDecimal` mantissa. `description` is the
-        // canonical decimal form (optional `-`, integer part, optional
-        // `.` and fractional digits), so parse it exactly.
+        // `description` is an optional `-`, the integer part, and an optional
+        // `.` with fractional digits.
         let s = decimal.description
         var body = s
         var negative = false
@@ -91,8 +84,6 @@ public struct DecimalValue: Equatable, Hashable, Sendable, CustomStringConvertib
     /// fractional digits, with a leading `-` when negative. For example
     /// `123.456`, `-0.500`, `0.001`.
     public var description: String {
-        let sign = isNegative ? "-" : ""
-        let frac = String(format: "%03d", fractionalPart)
-        return "\(sign)\(integerPart).\(frac)"
+        "\(isNegative ? "-" : "")\(integerPart).\(String(fractionalPart + 1000).dropFirst())"
     }
 }

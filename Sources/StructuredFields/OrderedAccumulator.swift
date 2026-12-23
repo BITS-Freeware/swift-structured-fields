@@ -23,14 +23,14 @@ struct OrderedAccumulator<Value> {
 
 extension OrderedAccumulator where Value == BareItem {
     /// The accumulated parameters. Keys were validated by the parser.
-    var parameters: Parameters {
-        Parameters(uncheckedEntries: zip(keys, values).map { Parameter(key: $0, value: $1) })
+    var parameters: StructuredFieldParameters {
+        StructuredFieldParameters(uncheckedEntries: zip(keys, values).map { StructuredFieldParameter(key: $0, value: $1) })
     }
 }
 
-extension OrderedAccumulator where Value == Member {
+extension OrderedAccumulator where Value == StructuredFieldMember {
     /// The accumulated dictionary. Keys were validated by the parser.
-    var dictionary: Dictionary {
-        Dictionary(uncheckedEntries: zip(keys, values).map { DictionaryEntry(key: $0, value: $1) })
+    var dictionary: StructuredFieldDictionary {
+        StructuredFieldDictionary(uncheckedEntries: zip(keys, values).map { StructuredFieldDictionaryEntry(key: $0, value: $1) })
     }
 }

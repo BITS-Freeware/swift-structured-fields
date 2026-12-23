@@ -1,13 +1,13 @@
 # swift-structured-fields
 
-Structured Field Values for HTTP (RFC 9651, which replaces RFC 8941) for Swift: parse and serialize Items, Lists and Dictionaries, with every bare item type, including Dates and Display Strings, and `Codable` mapping for typed headers. No dependencies. Works on macOS, iOS and Linux.
+Structured Field Values for HTTP (RFC 9651, which replaces RFC 8941) for Swift: parse and serialize Items, Lists, and Dictionaries, with every bare item type, including Dates and Display Strings, and `Codable` mapping for typed headers. No dependencies. Works on macOS, iOS, and Linux.
 
 ## Requirements
 
 - Swift 5.10 or later
 - macOS, iOS, or Linux (Foundation only)
 - The `URLRequest` / `HTTPURLResponse` helpers require Apple Foundation; the
-  parsing, serializing, `Codable` and `StructuredFieldHeader` APIs build on
+  parsing, serializing, `Codable`, and `StructuredFieldHeader` APIs build on
   every platform.
 
 ## Installation
@@ -16,7 +16,7 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BITS-Freeware/swift-structured-fields.git", from: "0.1.1")
+    .package(url: "https://github.com/BITS-Freeware/swift-structured-fields.git", from: "0.2.0")
 ],
 targets: [
     .target(name: "MyTarget", dependencies: [.product(name: "StructuredFields", package: "swift-structured-fields")])
@@ -31,21 +31,21 @@ A structured field value is one of three shapes:
 - a **List** — comma-separated items and inner lists, e.g. `a, (b c), d`
 - a **Dictionary** — `key=value` pairs, e.g. `u=5, i`
 
-The library gives you a `Parser` to read raw header text into these shapes, a `serialize()` method to write them back out, a `Codable` bridge for typed models, and Foundation helpers for `URLRequest` and `HTTPURLResponse`.
+The library gives you a `StructuredFieldParser` to read raw header text into these shapes, a `serialize()` method to write them back out, a `Codable` bridge for typed models, and Foundation helpers for `URLRequest` and `HTTPURLResponse`.
 
 ## Parsing
 
 ```swift
 import StructuredFields
 
-let parser = Parser()
+let parser = StructuredFieldParser()
 
 let item = try parser.parseItem("ExampleCache;hit;ttl=376")
 let list = try parser.parseList("a, (b c), d")
 let dict = try parser.parseDictionary("u=5, i")
 ```
 
-Each parse throws a `ParseError` with a `message` if the input is not a valid value of that shape.
+Each parse throws a `StructuredFieldParseError` with a `message` if the input is not a valid value of that shape.
 
 ## Serializing
 
@@ -57,14 +57,16 @@ list.serialize()   // "a, (b c), d"
 dict.serialize()   // "u=5, i"
 ```
 
+`serialize()` cannot fail. A value that the parser or a failable initializer such as `BareItem(string:)` made always has a wire form; an enum case such as `.string("é")` takes any text. For a value built from cases with text from elsewhere, call `serializeChecked()`, which throws a `StructuredFieldSerializationError` where RFC 9651 says that serialization fails.
+
 ## Building values programmatically
 
 The shapes are plain value types you can construct directly:
 
 ```swift
-let value = Item(
+let value = StructuredFieldItem(
     value: .token("ExampleCache"),
-    parameters: Parameters(entries: [
+    parameters: StructuredFieldParameters(entries: [
         ("hit", .boolean(true)),
         ("ttl", .integer(376))
     ])!
@@ -72,16 +74,16 @@ let value = Item(
 value.serialize()   // "ExampleCache;hit;ttl=376"
 ```
 
-Bare item types are the `BareItem` enum: `.integer`, `.decimal`, `.string`, `.token`, `.byteSequence`, `.boolean`, `.date`, `.displayString`. Lists and dictionaries are built from `Member`, `InnerList` and `DictionaryEntry`:
+Bare item types are the `BareItem` enum: `.integer`, `.decimal`, `.string`, `.token`, `.byteSequence`, `.boolean`, `.date`, `.displayString`. Lists and dictionaries are built from `StructuredFieldMember`, `InnerList`, and `StructuredFieldDictionaryEntry`:
 
 ```swift
-let list = List(members: [
-    .item(Item(value: .token("a"))),
+let list = StructuredFieldList(members: [
+    .item(StructuredFieldItem(value: .token("a"))),
     .innerList(InnerList(items: [
-        Item(value: .token("b")),
-        Item(value: .token("c"))
+        StructuredFieldItem(value: .token("b")),
+        StructuredFieldItem(value: .token("c"))
     ])),
-    .item(Item(value: .token("d")))
+    .item(StructuredFieldItem(value: .token("d")))
 ])
 list.serialize()   // "a, (b c), d"
 ```
@@ -122,14 +124,14 @@ Map a `Codable` model to a structured field. A struct with a `value` property be
 
 ```swift
 struct CacheStatus: Codable, Equatable {
-    var value: Token
+    var value: StructuredFieldToken
     var hit: Bool?
     var ttl: Int?
 }
 
 // Decode a raw header into the model.
 let item = try parser.parseItem("ExampleCache;hit;ttl=376")
-let status = try CacheStatus(from: StructuredFieldDecoder(item: item))
+let status = try StructuredFieldDecoder(item: item).decode(CacheStatus.self)
 
 // Encode the model back to its wire form.
 let wire = try StructuredFieldEncoder().encode(status).serialize()
@@ -140,15 +142,15 @@ The same bridge works for Lists and Dictionaries:
 
 ```swift
 let dict = try parser.parseDictionary("u=5, i")
-let priority = try Priority(from: StructuredFieldDecoder(dictionary: dict))
+let priority = try StructuredFieldDecoder(dictionary: dict).decode(Priority.self)
 
 let list = try parser.parseList("ThisProxy;error=read_timeout, OtherProxy")
-let statuses = try [ProxyStatus](from: StructuredFieldDecoder(list: list))
+let statuses = try StructuredFieldDecoder(list: list).decode([ProxyStatus].self)
 ```
 
-This is a typed-header convenience, not general `Codable` support. A struct maps to an Item or a Dictionary and an array to a List or Inner List; a nested struct, a dictionary-typed property or an array of arrays inside a struct has no structured-field form and throws a `FieldCodingError` that says so. An empty array encodes as the empty Inner List `()`. Integers outside plus or minus 999,999,999,999,999 throw; a `Double` or `Float` is rounded to three fractional digits (RFC 9651 section 4.1.5) and throws only if it is not finite or is too large.
+This is a typed-header convenience, not general `Codable` support. A struct maps to an Item or a Dictionary and an array to a List or Inner List; a nested struct, a dictionary-typed property, or an array of arrays inside a struct has no structured-field form and throws a `FieldCodingError` that says so. An empty array encodes as the empty Inner List `()`. Integers outside plus or minus 999,999,999,999,999 throw; a `Double` or `Float` is rounded to three fractional digits (RFC 9651 section 4.1.5) and throws only if it is not finite or is too large.
 
-Supported bare types are `Int`, `Decimal`, `String`, `Bool`, `Data`, `Date`, `Token` and `DisplayString`. Unsupported shapes throw a `FieldCodingError`.
+Supported bare types are `Int`, `Decimal`, `String`, `Bool`, `Data`, `Date`, `StructuredFieldToken`, and `DisplayString`. Unsupported shapes throw a `FieldCodingError`.
 
 ## Header shapes and repeated lines
 

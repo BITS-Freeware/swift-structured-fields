@@ -54,7 +54,7 @@ final class EncoderRoundingTests: XCTestCase {
 
     func testRoundedDoubleDecodesBack() throws {
         let wire = try encode(Box(v: 0.5015))
-        let decoded = try Box<Double>(from: StructuredFieldDecoder(dictionary: Parser().parseDictionary(wire)))
+        let decoded = try Box<Double>(from: StructuredFieldDecoder(dictionary: StructuredFieldParser().parseDictionary(wire)))
         XCTAssertEqual(decoded.v, 0.502)
     }
 }

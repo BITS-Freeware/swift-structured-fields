@@ -1,100 +1,17 @@
 # Log
 
-Older milestone evidence, moved here from `STATUS.md` to keep that file short.
+Older entries of the log in `STATUS.md`.
 
-## M7 evidence
-
-- `scripts/check.sh` passes locally (exit 0).
-- `StructuredFieldHeader` (item/list/dictionary) with auto-detecting parse,
-  `init(combining:)` for repeated header lines, and `serialize()`.
-- `URLRequest.structuredField(_:)` / `setStructuredField(_:_)` and
-  `HTTPURLResponse.structuredField(_:)` read and write fields, combining
-  repeated lines.
-- 20 unit tests cover the helpers (read, write, round-trip, repeated-line
-  combining, missing field, invalid value).
-- Benchmark executable parses and serializes a 20-member Dictionary with
-  Parameters 100,000 times; wired into `scripts/check.sh` (full) and
-  `--quick` (1,000). Recorded in `docs/PERF.md`: 100,000 iters, 418-byte
-  wire, 1828.716 ms total, 18.287 us/op.
-- Commit f194996.
-
-## M6 evidence
-
-- `scripts/check.sh` passes locally (exit 0).
-- `StructuredFieldDecoder` and `StructuredFieldEncoder` map `Codable`
-  types to RFC 9651 values: `Int`/`Decimal`/`String`/`Bool`/`Data`/`Date`
-  to bare items, wrapper types mark Tokens and Display Strings, a
-  `Codable` struct to a Dictionary or to Parameters by `CodingKeys`,
-  arrays to Lists or Inner Lists. Unsupported shapes fail with
-  `FieldCodingError`.
-- Unit tests cover each supported type and each error; typed models of
-  Priority (RFC 9218), Cache-Status (RFC 9211) and Proxy-Status
-  (RFC 9209) round-trip their RFC examples.
-- Conformance harness unchanged: 2162 cases, 0 unexpected failures,
-  734 round-tripped, 0 round-trip failures.
-- Commit 7a74fc1.
-
-## M5 evidence
-
-- `scripts/check.sh` passes locally (exit 0).
-- New `FuzzTests` target, run by `swift test` inside `check.sh`:
-  - `testRoundTripOfSeededRandomStructures`: 1,000 seeded (SplitMix64,
-    seed 0x5EED) random structures cycling item/list/dictionary, with all
-    bare item types, nested inner lists and parameters on everything;
-    checks `parse(serialize(value)) == value`. Passed.
-  - `testRandomByteStringsNeverCrashAndFailWithThrownErrors`: 10,000 seeded
-    (seed 0xBEEF) random byte strings fed to `parseItem`, `parseList` and
-    `parseDictionary`; never crashes, every failure is a thrown
-    `ParseError`. Passed.
-- Conformance harness unchanged: 2162 cases, 0 unexpected failures,
-  734 round-tripped, 0 round-trip failures.
-- Commit 660cb80.
-
-## M4 evidence
-
-- `scripts/check.sh` passes locally (exit 0).
-- Conformance harness: 2162 cases, 1416 mustFail ok, 8 canFail, 0 tolerated
-  failures, 0 in-list passing, **0 unexpected failures**, **734 round-tripped,
-  0 round-trip failures**.
-- `expected-to-fail.json` emptied (was 12 serialisation cases).
-- `Serializer.swift` (RFC 9651 §4.1) implements `serialize()` for every type:
-  decimal (3 fractional digits, round-half-even, trailing zeros stripped),
-  byte sequence (`:base64:`), date (`@` + seconds), display string (`%"…"`;
-  octet `%x20-7E` except `"` and `%`, lowercase pct-escapes), boolean true in
-  dictionaries/parameters as the bare key, members joined with a single `, `.
-  Unserialisable values are rejected by the validating initializers (the 543
-  `must_fail` serialisation cases).
-- Round-trip check added to the harness: every accepted parse case is
-  re-serialised and compared to `canonical ?? raw`.
-- Decisions: `docs/decisions/0005-serialization-wire-forms.md`; 0004's stale
-  canonical-whitespace note corrected.
-
-## M3 evidence
-
-- `scripts/check.sh` passes locally (exit 0).
-- Conformance harness: 2162 cases, 1416 mustFail ok, 8 canFail, 12 tolerated
-  failures, 0 in-list passing, **0 unexpected failures**.
-- `expected-to-fail.json` pruned 256 → 12 (only the serialisation cases remain).
-- Parser handles lists, dictionaries and inner lists: OWS around `,` (space or
-  tab); a bare dictionary key with no `=` parses to `true`; inner lists
-  space-separated with their own parameters after `)`; no OWS around `=`;
-  field boundaries space-only; duplicate param keys last-wins.
-- `InnerList` gained a `parameters: Parameters` field (decision 0004).
-- Decisions: `docs/decisions/0004-list-dict-whitespace-and-inner-list-params.md`.
-
-## M2 evidence
-
-- `scripts/check.sh` passes locally (exit 0).
-- 35 unit tests pass (tab-in-string assertion corrected: tab is not printable ASCII).
-- Conformance harness: 2162 cases, 1416 mustFail ok, 8 canFail, 256 tolerated
-  failures, 0 in-list passing, **0 unexpected failures**.
-- All 854 `header_type: item` cases pass (0 item-type failures), meeting M2's
-  "Done when". The 256 remaining tolerated cases are list/dictionary/serialisation
-  (M3/M4).
-- `expected-to-fail.json` pruned 738 → 256 (only the still-failing cases remain).
-- Parser (`Parser.swift`) implements: integer/decimal (≤15 total digits, ≤3
-  fractional), string (printable ASCII, only `\"`/`\\` escapes), token (first
-  ALPHA/`*`), byte sequence (`:base64:`, lenient padding), boolean (`?1`/`?0`),
-  date (±999,999,999,999,999), display string (`%"…"`, lowercase pct-escapes),
-  and parameters/keys. Item-boundary OWS is spaces only (a tab there fails).
-- Decisions: `docs/decisions/0003-item-ows-and-string-charset.md`.
+- 2026-12-02: repository set up with README, AGENTS, ROADMAP, and STATUS.
+- 2026-12-02: M0 — package `StructuredFields`, `scripts/check.sh`, CI on ubuntu/macos, vendored structured-field-tests (commit d263143) with SOURCE.md, conformance harness + StubDriver, expected-to-fail.json (738 cases). check.sh green locally; CI green (run 46940826297).
+- 2026-12-02: M1 — data model (BareItem, DecimalValue, Parameters, Item, InnerList, List, Dictionary) with validating initializers; 35 unit tests; token/key charsets and exact decimal recorded in docs/decisions. check.sh green locally.
+- 2026-12-02: M2 — Parser.swift + RealDriver parse every item-type case; 0 unexpected conformance failures; expected-to-fail.json pruned 738 → 256. check.sh green locally.
+- 2026-12-02: M3 — Parser.swift + RealDriver parse every list, dictionary, and inner-list case; 0 unexpected conformance failures; expected-to-fail.json pruned 256 → 12 (serialisation only). check.sh green locally.
+- 2026-12-03: M4 — Serializer.swift (RFC 9651 §4.1) for every type + round-trip check in the harness; all 555 serialisation cases pass, all 734 accepted parse cases round-trip to canonical/raw, expected-to-fail.json emptied. check.sh green locally (commit 8180231).
+- 2026-12-03: M5 — FuzzTests target: 1,000 seeded random structures round-trip (parse(serialize(v)) == v) and 10,000 seeded random byte strings never crash the parser (failures are thrown ParseError); both run in check.sh. check.sh green locally (commit 660cb80).
+- 2026-12-03: M6 — Codable mapping: StructuredFieldDecoder + StructuredFieldEncoder map Codable types to RFC 9651 values (bare items, Tokens, Display Strings, Dictionary/Parameters by CodingKeys, Lists/Inner Lists); FieldCodingError for unsupported shapes. Unit tests per type and per error; Priority/Cache-Status/Proxy-Status round-trip their RFC examples. check.sh green locally (commit 7a74fc1).
+- 2026-12-03: M7 — Foundation helpers (StructuredFieldHeader + URLRequest/HTTPURLResponse read/write, combining repeated lines) with 20 unit tests; Benchmark executable (20-member Dictionary with Parameters, 100,000 iters) wired into check.sh with a --quick mode; timings in docs/PERF.md. check.sh green locally (commit f194996).
+- 2026-12-03: M8 — README API guide (every example verified by ReadmeExamplesTests, 6 tests) + CHANGELOG.md (0.1.0); tag v0.1.0 pushed. check.sh green locally (commit f898327).
+- 2026-12-03: M8 fix — Linux CI failure (URLRequest/HTTPURLResponse are Apple-only) fixed by gating the Foundation helpers + their tests behind `#if canImport(ObjectiveC)`; README notes platform availability. check.sh green locally; CI green on ec5949b (run 47165788376).
+- 2026-12-03: moved to BITS-Freeware/swift-structured-fields.
+- 2026-12-03: CHANGELOG 0.1.1 (Linux build fix); tag v0.1.1 on the merge commit once CI is green, since v0.1.0 points at a commit whose Linux build failed.

@@ -15,13 +15,13 @@ public struct RealDriver: ConformanceDriver {
         let input = (c.raw ?? []).joined(separator: ", ")
         switch c.headerType {
         case .item:
-            let item = try Parser().parseItem(input)
+            let item = try StructuredFieldParser().parseItem(input)
             return ConformanceValue(item: item)
         case .list:
-            let list = try Parser().parseList(input)
+            let list = try StructuredFieldParser().parseList(input)
             return ConformanceValue(list: list)
         case .dictionary:
-            let dict = try Parser().parseDictionary(input)
+            let dict = try StructuredFieldParser().parseDictionary(input)
             return ConformanceValue(dictionary: dict)
         }
     }
@@ -38,13 +38,13 @@ public struct RealDriver: ConformanceDriver {
         let input = (c.raw ?? []).joined(separator: ", ")
         switch c.headerType {
         case .item:
-            let s = try Parser().parseItem(input).serialize()
+            let s = try StructuredFieldParser().parseItem(input).serialize()
             return s.isEmpty ? [] : [s]
         case .list:
-            let s = try Parser().parseList(input).serialize()
+            let s = try StructuredFieldParser().parseList(input).serialize()
             return s.isEmpty ? [] : [s]
         case .dictionary:
-            let s = try Parser().parseDictionary(input).serialize()
+            let s = try StructuredFieldParser().parseDictionary(input).serialize()
             return s.isEmpty ? [] : [s]
         }
     }
@@ -59,17 +59,17 @@ public struct RealDriver: ConformanceDriver {
             let paramEntries = try params.map {
                 (key: $0.key, value: try $0.value.toBareItem())
             }
-            guard let parameters = Parameters(entries: paramEntries) else {
+            guard let parameters = StructuredFieldParameters(entries: paramEntries) else {
                 throw ConformanceDriverError.notImplemented
             }
-            let item = Item(value: bareItem, parameters: parameters)
+            let item = StructuredFieldItem(value: bareItem, parameters: parameters)
             let s = item.serialize()
             return s.isEmpty ? [] : [s]
         case .list:
             guard case .list(let members) = v else {
                 throw ConformanceDriverError.notImplemented
             }
-            let list = try List(members: members.map { try $0.toMember() })
+            let list = try StructuredFieldList(members: members.map { try $0.toMember() })
             let s = list.serialize()
             return s.isEmpty ? [] : [s]
         case .dictionary:
@@ -79,7 +79,7 @@ public struct RealDriver: ConformanceDriver {
             let entries = try pairs.map {
                 (key: $0.key, value: try $0.item.toMember())
             }
-            guard let dict = Dictionary(entries: entries) else {
+            guard let dict = StructuredFieldDictionary(entries: entries) else {
                 throw ConformanceDriverError.notImplemented
             }
             let s = dict.serialize()
@@ -91,31 +91,31 @@ public struct RealDriver: ConformanceDriver {
 // MARK: - Mapping the library model to the suite's value tree
 
 extension ConformanceValue {
-    /// Build the suite's value tree from a parsed `Item`.
-    init(item: Item) {
+    /// Build the suite's value tree from a parsed `StructuredFieldItem`.
+    init(item: StructuredFieldItem) {
         let params = item.parameters.entries.map {
             ConformanceParam(key: $0.key, value: ConformanceValue(bare: $0.value))
         }
         self = .item(ConformanceValue(bare: item.value), params)
     }
 
-    /// Build the suite's value tree from a parsed `List`.
-    init(list: List) {
+    /// Build the suite's value tree from a parsed `StructuredFieldList`.
+    init(list: StructuredFieldList) {
         self = .list(list.members.map { ConformanceValue(member: $0) })
     }
 
-    /// Build the suite's value tree from a parsed `Dictionary`.
-    init(dictionary: Dictionary) {
+    /// Build the suite's value tree from a parsed `StructuredFieldDictionary`.
+    init(dictionary: StructuredFieldDictionary) {
         self = .dictionary(dictionary.entries.map {
             ConformancePair(key: $0.key, item: ConformanceValue(member: $0.value))
         })
     }
 
-    /// Build the suite's value tree from a list/dictionary `Member`.
+    /// Build the suite's value tree from a list/dictionary `StructuredFieldMember`.
     ///
     /// An item member is `[value, params]`. An inner-list member is an item
     /// whose value is a list: `[[item, ...], params]`.
-    init(member: Member) {
+    init(member: StructuredFieldMember) {
         switch member {
         case .item(let item):
             self = ConformanceValue(item: item)
@@ -186,36 +186,36 @@ extension ConformanceValue {
     }
 
     /// Convert a list/dictionary member (an `.item` in the suite tree) to a
-    /// library `Member`. An item whose bare value is a `.list` becomes an
+    /// library `StructuredFieldMember`. An item whose bare value is a `.list` becomes an
     /// `InnerList`.
-    func toMember() throws -> Member {
+    func toMember() throws -> StructuredFieldMember {
         guard case .item(let bare, let params) = self else {
             throw ConformanceDriverError.notImplemented
         }
         let paramEntries = try params.map {
             (key: $0.key, value: try $0.value.toBareItem())
         }
-        let paramList = Parameters(entries: paramEntries) ?? Parameters()
+        let paramList = StructuredFieldParameters(entries: paramEntries) ?? StructuredFieldParameters()
         if case .list(let items) = bare {
             let innerItems = try items.map { try $0.toItem() }
             return .innerList(InnerList(items: innerItems, parameters: paramList))
         } else {
             let bareItem = try bare.toBareItem()
-            return .item(Item(value: bareItem, parameters: paramList))
+            return .item(StructuredFieldItem(value: bareItem, parameters: paramList))
         }
     }
 
-    /// Convert an item (an `.item` in the suite tree) to a library `Item`.
-    func toItem() throws -> Item {
+    /// Convert an item (an `.item` in the suite tree) to a library `StructuredFieldItem`.
+    func toItem() throws -> StructuredFieldItem {
         guard case .item(let bare, let params) = self else {
             throw ConformanceDriverError.notImplemented
         }
         let paramEntries = try params.map {
             (key: $0.key, value: try $0.value.toBareItem())
         }
-        let paramList = Parameters(entries: paramEntries) ?? Parameters()
+        let paramList = StructuredFieldParameters(entries: paramEntries) ?? StructuredFieldParameters()
         let bareItem = try bare.toBareItem()
-        return Item(value: bareItem, parameters: paramList)
+        return StructuredFieldItem(value: bareItem, parameters: paramList)
     }
 }
 

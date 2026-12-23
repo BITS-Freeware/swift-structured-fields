@@ -36,7 +36,7 @@ final class CodableShapeTests: XCTestCase {
     func testArrayValuedValuePropertyEncodesAsDictionary() throws {
         XCTAssertEqual(try serialize(ArrayValue(value: [1, 2])), "value=(1 2)")
         XCTAssertEqual(try serialize(ArrayValueWithParam(value: [1, 2], a: 3)), "value=(1 2), a=3")
-        let dict = try Parser().parseDictionary("value=(1 2), a=3")
+        let dict = try StructuredFieldParser().parseDictionary("value=(1 2), a=3")
         XCTAssertEqual(try ArrayValueWithParam(from: StructuredFieldDecoder(dictionary: dict)),
                        ArrayValueWithParam(value: [1, 2], a: 3))
     }
@@ -44,21 +44,21 @@ final class CodableShapeTests: XCTestCase {
     func testEmptyStructIsTheEmptyDictionary() throws {
         let text = try serialize(Empty())
         XCTAssertEqual(text, "")
-        let dict = try Parser().parseDictionary(text)
+        let dict = try StructuredFieldParser().parseDictionary(text)
         XCTAssertEqual(try Empty(from: StructuredFieldDecoder(dictionary: dict)), Empty())
     }
 
     func testListElementsCarryTheirOwnIndexInTheCodingPath() throws {
-        let list = try Parser().parseList("1, 2, 3")
+        let list = try StructuredFieldParser().parseList("1, 2, 3")
         let probes = try [PathProbe](from: StructuredFieldDecoder(list: list))
         XCTAssertEqual(probes.map(\.path), [["0"], ["1"], ["2"]])
-        let nested = try Parser().parseList("(1 2), (3 4)")
+        let nested = try StructuredFieldParser().parseList("(1 2), (3 4)")
         let inner = try [[PathProbe]](from: StructuredFieldDecoder(list: nested))
         XCTAssertEqual(inner.map { $0.map(\.path) }, [[["0", "0"], ["0", "1"]], [["1", "0"], ["1", "1"]]])
     }
 
     func testDecodingPastTheEndThrowsInsteadOfTrapping() throws {
-        let list = try Parser().parseList("1, 2")
+        let list = try StructuredFieldParser().parseList("1, 2")
         XCTAssertThrowsError(try ThreeInts(from: StructuredFieldDecoder(list: list)))
         XCTAssertThrowsError(try ThreeProbes(from: StructuredFieldDecoder(list: list)))
     }

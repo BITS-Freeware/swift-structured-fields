@@ -10,7 +10,7 @@ final class HostileInputTests: XCTestCase {
         let n = 20_000
         let input = (0..<n).map { "k\($0)=1" }.joined(separator: ", ")
         let start = Date()
-        let dict = try Parser().parseDictionary(input)
+        let dict = try StructuredFieldParser().parseDictionary(input)
         XCTAssertEqual(dict.count, n)
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
     }
@@ -19,7 +19,7 @@ final class HostileInputTests: XCTestCase {
         let n = 20_000
         let input = "a" + (0..<n).map { ";p\($0)=1" }.joined()
         let start = Date()
-        let item = try Parser().parseItem(input)
+        let item = try StructuredFieldParser().parseItem(input)
         XCTAssertEqual(item.parameters.count, n)
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
     }
@@ -28,25 +28,25 @@ final class HostileInputTests: XCTestCase {
         let n = 20_000
         let input = "(a)" + (0..<n).map { ";p\($0)" }.joined()
         let start = Date()
-        let list = try Parser().parseList(input)
+        let list = try StructuredFieldParser().parseList(input)
         guard case .innerList(let il) = list.members[0] else { return XCTFail("expected inner list") }
         XCTAssertEqual(il.parameters.count, n)
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
     }
 
     func testDuplicateKeysKeepFirstPositionLastValue() throws {
-        let d = try Parser().parseDictionary("a=1, b=2, a=3")
+        let d = try StructuredFieldParser().parseDictionary("a=1, b=2, a=3")
         XCTAssertEqual(d.entries.map(\.key), ["a", "b"])
-        XCTAssertEqual(d.value(forKey: "a"), .item(Item(value: .integer(3))))
-        let item = try Parser().parseItem("x;p=1;q=2;p=3")
+        XCTAssertEqual(d.value(forKey: "a"), .item(StructuredFieldItem(value: .integer(3))))
+        let item = try StructuredFieldParser().parseItem("x;p=1;q=2;p=3")
         XCTAssertEqual(item.parameters.entries.map(\.key), ["p", "q"])
         XCTAssertEqual(item.parameters.value(forKey: "p"), .integer(3))
     }
 
     func testDeeplyNestedParensThrow() {
         let input = String(repeating: "(", count: 50_000)
-        XCTAssertThrowsError(try Parser().parseList(input))
-        XCTAssertThrowsError(try Parser().parseDictionary("a=" + input))
+        XCTAssertThrowsError(try StructuredFieldParser().parseList(input))
+        XCTAssertThrowsError(try StructuredFieldParser().parseDictionary("a=" + input))
     }
 
     // MARK: - Encoder: integers
@@ -182,10 +182,10 @@ final class HostileInputTests: XCTestCase {
     private func encode<T: Encodable>(_ value: T) throws -> String {
         let node = try StructuredFieldEncoder().encode(value)
         switch node {
-        case .bare(let b): return Item(value: b).serialize()
+        case .bare(let b): return StructuredFieldItem(value: b).serialize()
         case .item(let i): return i.serialize()
         case .list(let l): return l.serialize()
-        case .innerList(let il): return List(members: [.innerList(il)]).serialize()
+        case .innerList(let il): return StructuredFieldList(members: [.innerList(il)]).serialize()
         case .dictionary(let d): return d.serialize()
         }
     }
