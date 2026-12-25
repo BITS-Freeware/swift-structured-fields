@@ -171,6 +171,10 @@ swift test
 
 The test suite includes the public HTTP WG `structured-field-tests` conformance data, held to its expected results.
 
+## Web Pages
+
+- [swift-structured-fields on bristleconeit.com](https://bristleconeit.com/freeware/swift-structured-fields/): what it does, how to install it, and the release notes
+
 ## License
 
 MIT. See `LICENSE`.
